@@ -233,8 +233,8 @@ function modal(which){
  const texts={
   clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
   menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
-  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。15 个问题用于生活回顾，建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
-  privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
+  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。这 15 个自编问题仅供生活回顾，尚未经过专业审阅。建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
+  privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>通过 GitHub Pages 访问时，GitHub 会出于安全目的记录访客的 IP 地址。你的答题选项不会随请求发送。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
  };
  const [t,b]=texts[which];
  overlay.innerHTML=`<div class="popup" role="dialog" aria-modal="true" aria-labelledby="dialogHead">${el('cancel',icon('close'),'x','aria-label="关闭"')}<h2 id="dialogHead">${t}</h2>${b}</div>`;

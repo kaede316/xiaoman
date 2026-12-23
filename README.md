@@ -2,9 +2,9 @@
 
 用 15 个问题回望过去两周，也可以只读一篇生活漫画。网页面向成年中文读者，支持离线使用。没有分数、排名和诊断，也无人实时接收回答。
 
-## 打开
+## 本地打开
 
-浏览器直接打开 [dist/index.html](dist/index.html)，保持同目录文件完整。若想只带一个文件，执行以下命令，打开生成的 `build/xiaoman.html`。导出仅依赖 Python 3 标准库。
+浏览器直接打开 [docs/index.html](docs/index.html)，保持同目录文件完整。若想只带一个文件，执行以下命令，打开生成的 `build/xiaoman.html`。导出仅依赖 Python 3 标准库。
 
 ```sh
 python3 tools/export.py
@@ -13,7 +13,7 @@ python3 tools/export.py
 也可以仅在本机启动预览。
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
+python3 -m http.server 8765 --bind 127.0.0.1 --directory docs
 ```
 
 浏览器访问 <http://127.0.0.1:8765/>。按 Ctrl+C 停止预览。
@@ -25,15 +25,21 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 - 回答只暂存于当前页面内存。回到首页可继续，刷新或确认清除后重置。不接账号、埋点、外部字体、在线 AI 或数据库。漫画选择不会改变自检结果。
 - 三篇漫画均有文字版，原图以 9∶16 画框等比展示。第三篇有三种可切换的文字结局。
 
+## 网站部署
+
+GitHub Pages 的发布源选 `Deploy from a branch`，分支选 `main`，目录选 `/docs`。只将网页资源放进这个目录，测试、导出工具和项目记录留在外面。提交网页更新后，可在 Actions 查看 Pages 发布进度。
+
+在线访问时，[GitHub Pages 会出于安全目的记录访客 IP 地址](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)。网页不上传自检回答。请勿在公开的 Issues 或讨论中填写个人答题内容。
+
 ## 文件分工
 
 | 文件 | 内容 |
 | --- | --- |
-| [dist/checkin.js](dist/checkin.js) | 题号、题目、选项、天数范围和支持页触发条件 |
-| [dist/feedback.js](dist/feedback.js) | 按回答选择建议，去除重复主题，保留依据 |
-| [dist/app.js](dist/app.js) | 答题、回改、支持页、清除与漫画导航 |
-| [dist/content.js](dist/content.js) | 漫画图文及互动结局 |
-| [dist/style.css](dist/style.css) | 手机与桌面布局、键盘焦点样式 |
+| [docs/checkin.js](docs/checkin.js) | 题号、题目、选项、天数范围和支持页触发条件 |
+| [docs/feedback.js](docs/feedback.js) | 按回答选择建议，去除重复主题，保留依据 |
+| [docs/app.js](docs/app.js) | 答题、回改、支持页、清除与漫画导航 |
+| [docs/content.js](docs/content.js) | 漫画图文及互动结局 |
+| [docs/style.css](docs/style.css) | 手机与桌面布局、键盘焦点样式 |
 | [PLAN.md](PLAN.md) | 题目清单、匹配示例、验收范围、版本和同步记录 |
 
 ## 回归检查
@@ -41,10 +47,10 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 在项目根目录运行。下方命令使用 macOS 的 JavaScriptCore 和 WebKit，浏览器测试需 Xcode Command Line Tools。全部输入均为模拟数据。单文件测试只提供导出的 HTML 和测试空白页，可发现意外的外部依赖。
 
 ```sh
-/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc dist/checkin.js dist/feedback.js tests/rules.js
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc docs/checkin.js docs/feedback.js tests/rules.js
 python3 tools/export.py
 python3 tests/browser.py
 python3 tests/browser.py --standalone build/xiaoman.html
 ```
 
-规则测试覆盖指定场景、任意两题的选项组合和前 12 题的两端频次组合。浏览器测试每版运行 19 条路径，每条覆盖 320、390、1440 像素三种宽度。测试验证程序行为。面向公众试用前仍需专业内容审阅和地区资源核验。
+规则测试覆盖指定场景、任意两题的选项组合和前 12 题的两端频次组合。浏览器测试每版运行 19 条路径，每条覆盖 320、390、1440 像素三种宽度。测试验证程序行为。自编题目尚未经过专业内容审阅，地区资源仍待核验。

@@ -103,8 +103,8 @@ int main(int argc, char **argv) {
         if (![origin hasPrefix:@"http://127.0.0.1:"]) return 2;
         NSString *script = [NSString stringWithContentsOfFile:@"tests/browser.js"
             encoding:NSUTF8StringEncoding error:NULL];
-        if (!script.length || ![NSFileManager.defaultManager fileExistsAtPath:@"dist/index.html"]) {
-            fprintf(stderr, "Missing tests/browser.js or dist/index.html\n");
+        if (!script.length || ![NSFileManager.defaultManager fileExistsAtPath:@"docs/index.html"]) {
+            fprintf(stderr, "Missing tests/browser.js or docs/index.html\n");
             return 2;
         }
         int failed = 0;
