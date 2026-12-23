@@ -7,45 +7,6 @@ const art = {
   decision: 'assets/decision.jpg'
 };
 
-const frequency = ['没有', '偶尔几天', '一半以上的日子', '几乎每天', '说不清'];
-const questions = [
-  {id:'Q03', label:'期待', title:'想到接下来几天，我有一点盼头。', hint:'过去两周，有多少天你有这样的感受？', options:frequency},
-  {id:'Q09', label:'陪伴', title:'我能找到一个愿意听我说话的人。', hint:'过去两周，有多少天你有这样的感受？', options:frequency},
-  {id:'Q13', label:'负担', title:'最近，你最想减轻哪方面的负担？', hint:'选一件此刻最在意的事就好。', options:['经济或工作','休息','人际关系','缺少盼头','其他','暂时没有','说不清']},
-  {id:'Q15', label:'安全', title:'过去两周，你有没有过希望自己不再醒来，或想伤害自己、结束生命的念头？', hint:'这一题可以跳过。需要支持时，随时可以打开「寻求帮助」。', options:['有','没有','说不清']}
-];
-const suggestions = {
-  work: ['先理清最挂心的一件事','你想减轻经济或工作的压力。','如果是开销，只写下最近一笔必要支出的日期和金额。如果是工作，挑一件最急的事，想想能不能请人分担一小步。'],
-  rest: ['给休息留一点位置','你希望自己能休息得好一些。','把一件明天也能做的事留到明天。空出来的十分钟，想坐着、听歌，或什么都不做，都可以。'],
-  connection: ['找个人说说话','你最想先照顾的是自己在人际关系里的感受。','如果有人让你觉得安心，可以试着说「我今天有点累，能听我说十分钟吗？先不用帮我想办法。」也可以先写给自己看。'],
-  hope: ['从一件有点意思的小事开始','你提到了最近少了些盼头。','想想上一次做起来还不错的小事。如果愿意，给它留几分钟。实在想不起来，先休息也可以。'],
-  other: ['先听听自己的想法','这几项没能说清你最在意的事。','试着在自己的纸上补完一句话「如果这周能少操心一件事，我希望是……」不用交给任何人。'],
-  fine: ['按自己的节奏来','目前没有你特别想减轻的负担。','有一段舒服的时间，或一个想继续的习惯，就让它照常发生吧。今天可以不加任何计划。'],
-  ear: ['想说话时，找谁听一听？','你提到这两周，很少能找到愿意听你说话的人。','可以先写下最想让别人听见的一句话。身边暂时找不到合适的人，也可以考虑和专业咨询人员聊聊。'],
-  resource: ['记住这份陪伴','这两周，你常能找到愿意听你说话的人。','如果你愿意，下次想见面时就发一句「哪天有空，一起吃个饭？」不必等到特别的日子。'],
-  outlook: ['给盼着的事留点时间','这两周，你常常对接下来的日子有所期待。','想想那件你愿意等一等的事。可以把时间留给它，也可以暂时什么都不安排。'],
-  unknown: ['暂时不下结论','能用来整理建议的回答还很少。说不清楚也没关系。','你可以读篇漫画，或者就停在这里。想回头看看时，随时可以修改回答。']
-};
-// 先处理安全问题，以下规则只为普通反馈选择文字，绝不据此判断安全程度。
-function suggest(answers) {
-  const [hope, listener, focus] = answers;
-  const rows = [];
-  function add(key, source) {
-    if (!rows.some(item=>item.key===key) && rows.length<2)
-      rows.push({key,source,copy:suggestions[key]});
-  }
-  const topics=['work','rest','connection','hope','other','fine'];
-  if (topics[focus]) add(topics[focus],2);
-  if (listener===0 || listener===1) {
-    if (focus===2) rows[0].copy=[suggestions.connection[0], suggestions.ear[1], suggestions.ear[2]];
-    if (focus===2) rows[0].source=[2,1]; else add('ear',1);
-  }
-  if (hope===0 || hope===1) add('hope',0);
-  if (hope===2 || hope===3) add('outlook',0);
-  if (listener===2 || listener===3) add('resource',1);
-  if (!rows.length) add('unknown',null);
-  return rows;
-}
 const stories = [
   {title:'今天是什么日子？', image:'dumplings', alt:'母女俩在厨房里尝刚出锅的韭菜饺子。', summary:'两通隔了好多年的电话，一盘饺子，半个西瓜。', text:[
     '星期三，快下班了。妈妈打来电话，叫她晚上回家吃饺子。',

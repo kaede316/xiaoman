@@ -25,10 +25,10 @@ const ref=Object.values(art).map(src=>{const img=new Image();img.src=src;return 
 document.documentElement.style.setProperty('--meadow','url("'+art.meadow+'")');
 document.documentElement.style.setProperty('--stories','url("'+art.stories+'")');
 let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
-let helpReturn=null, modalFocus;
+let helpReturn=null, modalFocus, draft=null;
 function reset(){
  answers=questions.map(()=>null);index=0;started=false;completed=false;editing=false;
- safetyStatus=null;ending=-1;helpReturn=null;expanded=false;
+ safetyStatus=null;draft=null;modalFocus=null;ending=-1;helpReturn=null;expanded=false;
 }
 function header(v){
  const home=v==='home', reading=v==='story', doing=['quiz','review','result'].includes(v);
@@ -44,9 +44,9 @@ function home(){
  const active=started?(completed&&!editing?'查看我的反馈':'继续自检'):'开始自检';
  return `<section class="hero"><div class="wrap intro">
  <h1>最近，<br>你过得<span class="under">好吗${stroke}</span>？</h1>
- <p class="lead">用四个小问题，回望过去两周的生活。<br>不打分，也不用急着找到答案。</p>
+ <p class="lead">用 15 个小问题，回望过去两周的生活。<br>不打分，也不用急着找到答案。</p>
  <div class="cta">${el('start',icon('sprout')+active,'btn primary')}${el('library',icon('book')+'读篇漫画','btn outline')}</div>
- <div class="meta">${icon('clock')}约 1 分钟<i></i>${icon('lock')}回答仅留在本页</div>
+ <div class="meta">${icon('clock')}约 3～5 分钟<i></i>${icon('lock')}回答仅留在本页</div>
  ${started?el('clear','清除本次回答','link smallclear'):''}
  </div></section>
  <section class="wrap shelf" id="shelf" tabindex="-1" aria-labelledby="shelf-title">
@@ -62,33 +62,70 @@ function frame(body,cls=''){
  return `<div class="journey"><div class="paper ${cls}">${body}</div></div>`;
 }
 function quiz(){
- const q=questions[index], sel=answers[index];
- return frame(`<div class="toolrow"><span class="kicker">${icon('sprout')} 状态自检</span>${el('clear','退出并清除','quiet')}</div>
- <div class="progress" aria-label="第 ${index+1} 题，共 4 题">${questions.map((_,i)=>`<b class="${i<=index?'filled':''}"></b>`).join('')}<span>${index+1} / 4</span></div>
- <h1 id="question">${q.title.replace(/[^，、。？]+[，、。？]?/g,'<span class="phrase">$&</span>')}</h1><p class="hint">${q.hint}</p>
- <div class="options ${index===2?'multiple':''}" role="group" aria-labelledby="question">${q.options.map((label,i)=>`<button type="button" data-option="${i}" aria-pressed="${i===sel}" class="option"><span class="radio">${icon('check')}</span>${label}</button>`).join('')}</div>
- <div class="steps">${el('back',editing?'返回回答清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${el('next',editing?'更新反馈':index===3?'查看反馈':'下一题','btn primary',sel===null?'disabled':'')}</div></div>
- <p class="footnote">${icon('lock')}回答只用于本页的生活回顾，不提供医学诊断。刷新即清除。</p>`,'quizpaper');
+  const q = questions[index];
+  const selection = editing ? draft.answer : answers[index];
+  const title = q.keepTogether ? q.title.replace(q.keepTogether, '<span class="phrase">$&</span>') : q.title;
+  const last = index === questions.length - 1;
+  const number = index + 1;
+  const options = q.options.map((label,i) => {
+    const days = q.intervals?.[i];
+    return `<button type="button" data-option="${i}" aria-pressed="${selection===i}" class="option">
+      <span class="radio">${icon('check')}</span>${label}${days?`<span class="days">${days}</span>`:''}</button>`;
+  }).join('');
+  return frame(`<div class="toolrow"><span class="kicker">${icon('sprout')} ${q.label}</span>${el('clear','退出并清除','quiet')}</div>
+    <div class="progress" role="progressbar" aria-label="当前题目" aria-valuemin="1" aria-valuenow="${number}" aria-valuemax="${questions.length}" aria-valuetext="第 ${number} 题，共 ${questions.length} 题">
+      ${questions.map((_,i)=>`<b class="${i<=index?'filled':''}"></b>`).join('')}<span>${number} / ${questions.length}</span>
+    </div>
+    <h1 id="question">${title}</h1><p class="hint" id="questionHint">${q.hint}</p>
+    <div class="options ${q.multipleColumns?'multiple':''}" role="group" aria-labelledby="question" aria-describedby="questionHint">${options}</div>
+    <div class="steps">${el('back',editing?'返回清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${el('next',editing?'更新反馈':last?'查看反馈':'下一题','btn primary',selection===null?'disabled':'')}</div></div>
+    <p class="footnote">${icon('lock')}可跳过任何一题。回答仅留在本页，刷新即清除。</p>`,'quizpaper');
 }
+
 function review(){
- return frame(`<div class="kicker">${icon('list')} 本次自检</div><h1>回看你的回答</h1><p class="hint">点击任意一题修改，其他回答会保留。</p>
- <div class="review">${questions.map((q,i)=>`<button data-edit="${i}"><span>${q.title}</span><b>${q.options[answers[i]]??'已跳过'} <small>修改</small></b></button>`).join('')}</div>
- <div class="steps">${el('clear','退出并清除','quiet')}${el('done','返回反馈','btn primary')}</div>`);
+  return frame(`<div class="toolrow"><span class="kicker">${icon('list')} 本次自检</span>${el('done','返回反馈','link')}</div>
+    <h1>回看你的回答</h1><p class="hint">点一题修改，其他回答会保留。选「跳过」可清除这一题的回答。</p>
+    <div class="review">${questions.map((q,i)=>`<button data-edit="${i}">
+      <span class="review-label">${i+1}　${q.label}</span>
+      <span>${q.title}</span><b>${q.options[answers[i]]??'已跳过'} <small>修改</small></b></button>`).join('')}</div>
+    <div class="steps">${el('clear','退出并清除','quiet')}${el('done','返回反馈','btn primary')}</div>`);
 }
+
 function supportNote(){
- return `<div class="supportnote"><strong>谢谢你告诉我这些。</strong><p>即使此刻安全，也值得把最近的感受告诉信得过的人，尽快约专业人员聊聊。如果情况变化，先照顾眼下的安全。</p>${el('help','查看支持方式','link underline')}</div>`;
+  return `<section class="supportnote"><strong>谢谢你告诉我这些。</strong><p>即使此刻安全，也可以把近况告诉信得过的人，尽快约专业人员聊聊。如果情况变化，请先照顾眼下的安全。</p>${el('help','查看支持方式','link underline')}</section>`;
 }
+
+function impactNote(answer){
+  return `<section class="impact"><strong>先照顾已经受影响的日常生活</strong>
+    <p>关于吃饭、睡觉、工作或照顾自己，你选择了「${questionById.Q14.options[answer]}」。建议尽快预约全科医生或当地医院的精神心理科。就诊时可以直接说出最费劲的一件事，以及这样的情况持续了多久。</p>
+    ${el('help','了解专业支持','link underline')}</section>`;
+}
+
+function insight(row,i,values){
+  const [title, observation, action] = row.copy;
+  const evidence = row.source.map(id=>{
+    const q = questionById[id];
+    return `<p data-evidence="${id}">${q.title}<strong>${q.options[values[id]]}</strong></p>`;
+  }).join('');
+  return `<section class="insight">
+    <h${i+1}>${title}</h${i+1}><p>${observation}</p>
+    ${evidence?`<details><summary>依据哪些回答？</summary>${evidence}</details>`:''}
+    ${i?'':`<div class="actionbox"><b>${icon('sprout')}${row.key==='unknown'?'给自己一点时间':'如果愿意，可以试试'}</b><p>${action}</p></div>`}</section>`;
+}
+
 function result(){
- const rows=suggest(answers);
- return frame(`<div class="toolrow"><span class="kicker">${icon('leaf')} 这两周的你</span>${el('clear','退出并清除','quiet')}</div>
- ${needsSupport()?supportNote():''}
- ${rows.map(({key,copy,source},i)=>`<section class="insight">
- <h${i+1}>${copy[0]}</h${i+1}><p>${copy[1]}</p>
- ${source===null?'':`<details><summary>依据哪些回答？</summary>${[source].flat().map(n=>`<p>${questions[n].title}　<strong>${questions[n].options[answers[n]]}</strong></p>`).join('')}</details>`}
- ${i?'':`<div class="actionbox"><b>${icon('sprout')}${key==='unknown'?'给自己一点时间':'如果愿意，可以试试'}</b><p>${copy[2]}</p></div>`}</section>`).join('')}
- <div class="steps resultsteps">${el('review','回看与修改','btn outline')}${el('library',icon('book')+'读篇漫画','btn primary')}</div>
- <p class="footnote">本次有 ${answers.filter(a=>a===null).length} 题跳过。反馈只供自我了解，不能替代专业评估。</p>`,'resultpaper');
+  const values = byQuestion(answers);
+  const rows = suggest(values);
+  const skipped = answers.filter(a=>a===null).length;
+  const uncertain = questions.filter((q,i)=>q.options[answers[i]]==='说不清').length;
+  return frame(`<div class="toolrow"><span class="kicker">${icon('leaf')} 这两周的你</span>${el('clear','退出并清除','quiet')}</div>
+    ${needsSupport(values.Q15)?supportNote():''}
+    ${needsAppointment(values.Q14)?impactNote(values.Q14):''}
+    ${rows.map((row,i)=>insight(row,i,values)).join('')}
+    <div class="steps resultsteps">${el('review','回看与修改','btn outline')}${el('library',icon('book')+'读篇漫画','btn primary')}</div>
+    <p class="footnote">${skipped || uncertain ? '跳过 '+skipped+' 题，选「说不清」'+uncertain+' 题。':''}反馈仅供生活回顾，不能替代专业评估。</p>`,'resultpaper');
 }
+
 function reader(){
  const s=stories[story];
  return `<section class="reader wrap">
@@ -129,21 +166,58 @@ function show(v,focus=true){
  document.title='小满 · '+({home:'最近，你过得好吗？',quiz:'状态自检',story:stories[story].title,result:'这两周的你',review:'回看你的回答'}[v]||'寻求帮助');
  if(focus){window.scrollTo(0,0);main.focus({preventScroll:true});}
 }
-function needsSupport(){return answers[3]===0||answers[3]===2;}
+// 编辑时保留原答案，确认才写入。新选择涉及安全时，立即显示帮助。
+function safetyAnswer(){
+  return editing && index===safetyIndex ? draft.answer : answers[safetyIndex];
+}
+function requiresCheck(){
+  return needsSupport(safetyAnswer()) && safetyStatus!=='safe';
+}
 function finish(){
- if(needsSupport()&&safetyStatus!=='safe'){show(safetyStatus==='urgent'?'urgent':'safety');return;}
- editing=false;completed=true;show('result');
+  if(requiresCheck()){
+    show(safetyStatus==='urgent'?'urgent':'safety');
+    return;
+  }
+  if(editing) answers[index]=draft.answer;
+  editing=false;
+  draft=null;
+  completed=true;
+  show('result');
 }
 function resume(){
- if(needsSupport()&&safetyStatus!=='safe'){finish();return;}
- if(completed&&!editing){finish();return;}
- started=true;show('quiz');
+  if(requiresCheck() || (completed && !editing)){
+    finish();
+    return;
+  }
+  started=true;
+  show('quiz');
+}
+function choose(value){
+  if(editing) draft.answer=value;
+  else answers[index]=value;
+  if(index===safetyIndex) safetyStatus=null;
+}
+function previous(){
+  if(editing){
+    safetyStatus=draft.originalStatus;
+    editing=false;
+    draft=null;
+    show('review');
+    const previousButton=main.querySelector('[data-edit="'+index+'"]');
+    previousButton.focus({preventScroll:true});
+    previousButton.scrollIntoView({block:'center'});
+  }else if(index>0){
+    index--;
+    show('quiz');
+  }else show('home');
 }
 function advance(skip=false){
- if(skip){answers[index]=null;if(index===3)safetyStatus=null;}
- if(answers[index]===null&&!skip)return;
- if(editing||index===3){finish();return;}
- index++;show('quiz');
+  if(skip) choose(null);
+  const selection=editing ? draft.answer : answers[index];
+  if(selection===null && !skip)return;
+  if(editing || index===questions.length-1){finish();return;}
+  index++;
+  show('quiz');
 }
 function library(){
  if(view!=='home')show('home');
@@ -159,7 +233,7 @@ function modal(which){
  const texts={
   clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
   menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
-  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。四个问题用于生活回顾，建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
+  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。15 个问题用于生活回顾，建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
   privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
  };
  const [t,b]=texts[which];
@@ -187,11 +261,11 @@ function setLayout(type){
 const actions={
  start:resume, resume, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
  home:()=>show('home'), cancel:()=>{}, next:()=>advance(),skip:()=>advance(true),
- back:()=>{if(editing){editing=false;show('review');}else if(index>0){index--;show('quiz');}else show('home');},
+ back:previous,
  review:()=>show('review'),done:finish,
  'return-help':()=>{const prev=helpReturn||{view:'home',y:0};show(prev.view);window.scrollTo(0,prev.y);},
  'confirm-clear':()=>{reset();show('home');},
- rethink:()=>show('quiz'),recheck:()=>{safetyStatus=null;show('safety');},
+ rethink:()=>{index=safetyIndex;show('quiz');},recheck:()=>{safetyStatus=null;show('safety');},
  danger:()=>{safetyStatus='urgent';show('urgent');},unsure:()=>actions.danger(),
  safe:()=>{safetyStatus='safe';finish();},
  'return-story':()=>{show('home');library();main.querySelector('[data-story="'+story+'"]')?.focus({preventScroll:true});},
@@ -204,12 +278,14 @@ document.addEventListener('click',e=>{
  if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
  if(d.action){if(['clear','privacy','about','menu'].includes(d.action))modal(d.action);else actions[d.action]?.();return;}
  if(d.option!==undefined){
-  answers[index]=Number(d.option);
-  if(index===3){safetyStatus=null;if(needsSupport()){show('safety');return;}}
+  choose(Number(d.option));
+  if(index===safetyIndex && requiresCheck()){show('safety');return;}
   main.querySelectorAll('[data-option]').forEach(n=>n.setAttribute('aria-pressed',String(b===n)));
   main.querySelector('[data-action="next"]').disabled=false;
  }else if(d.edit!==undefined){
-  editing=true;index=Number(d.edit);show('quiz');
+  editing=true;index=Number(d.edit);
+  draft={answer:answers[index],originalStatus:safetyStatus};
+  show('quiz');
  }else if(d.story!==undefined){
   story=Number(d.story);ending=-1;expanded=false;show('story');
  }else if(d.choice!==undefined){

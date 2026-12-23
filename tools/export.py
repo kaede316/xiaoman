@@ -12,7 +12,7 @@ def bundle():
     html = (DIST / 'index.html').read_text(encoding='utf-8')
     style = (DIST / 'style.css').read_text(encoding='utf-8')
     html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + style + '</style>')
-    for name in ['content.js', 'app.js']:
+    for name in ['content.js', 'checkin.js', 'feedback.js', 'app.js']:
         script = (DIST / name).read_text(encoding='utf-8')
         if '</script' in script.lower():
             raise ValueError('Unexpected closing script tag')

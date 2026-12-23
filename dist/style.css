@@ -221,5 +221,33 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 
-
-.phrase{display:inline-block;max-width:100%}
+/* The same progress bar and controls work for both first pass and review. */
+.progress{gap:clamp(3px,1.1vw,7px)}
+.progress span{white-space:nowrap}
+.days{margin-left:auto;font-size:.9rem;color:#59665a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.review-label{color:#536956;font-size:.875rem;letter-spacing:.05em}
+.review button{scroll-margin-top:var(--head)}
+.review b{align-items:center}
+.review small{font-weight:500}
+.impact{margin-top:20px;border-left:4px solid #ac8035;padding:6px 0 6px 18px}
+.impact p,.supportnote p{margin-top:6px}
+.insight details[open]{border-left:2px solid #bdcdb8;padding:0 14px;margin:12px 0}
+.insight details p{font-size:.98rem;line-height:1.7}
+.insight details strong{display:block;color:#355d38}
+.quizpaper .phrase{white-space:nowrap}
+.quizpaper h1{line-height:1.54;line-break:strict}
+@media(max-width:460px){
+  .steps .skip{padding:0 3px}
+  .quizpaper .option{font-size:1rem;gap:10px}
+  .quizpaper .multiple .option{font-size:.96rem;gap:7px}
+  .quizpaper .steps .btn{padding-inline:1em}
+  .progress{gap:4px}
+  .progress span{padding-left:3px}
+  .days{font-size:.875rem}
+}
+@media(max-width:370px){
+  .quizpaper .option{padding-inline:10px;gap:7px}
+  .quizpaper .steps .btn{padding-inline:.8em}
+  .days{font-size:.82rem}
+  .quizpaper .steps{flex-wrap:wrap}
+}

@@ -59,7 +59,7 @@ static NSString *origin;
         return NO;
     }
     self.offline = [name isEqualToString:@"T07"];
-    self.watchRequests = [name isEqualToString:@"T06"];
+    self.watchRequests = [name hasPrefix:@"T06"];
     [self.view.windowScriptObject setValue:self forKey:@"driver"];
     NSString *source = [NSString stringWithFormat:@"(() => { try {\n%@\n%@(); return 'OK'; } "
         "catch(e) { return String(e) + ' line ' + e.line; } })()", script, name];
@@ -80,9 +80,10 @@ static NSString *origin;
     NSURL *url = [NSURL URLWithString:[origin stringByAppendingString:@"index.html"]];
     [self.view.mainFrame loadRequest:[NSURLRequest requestWithURL:url]];
     BOOL ok = [self check:name script:script];
-    if (ok && [name isEqualToString:@"T06"]) {
+    if (ok && [name hasPrefix:@"T06"]) {
         [self.view reload:nil];
-        ok = [self check:@"afterClear" script:script];
+        NSString *afterReload = [name isEqualToString:@"T06"] ? @"afterClear" : @"T06active";
+        ok = [self check:afterReload script:script];
         if (ok) {
             NSURL *away = [NSURL URLWithString:[origin stringByAppendingString:@"away.html"]];
             [self.view.mainFrame loadRequest:[NSURLRequest requestWithURL:away]];
@@ -108,8 +109,10 @@ int main(int argc, char **argv) {
         }
         int failed = 0;
         for (NSNumber *width in @[@320, @390, @1440]) {
-            for (NSString *name in @[@"T01", @"T02skip", @"T02unsure", @"T03", @"T04", @"T05",
-                                     @"T05direct", @"T06", @"T07", @"T08", @"T09"]) {
+            for (NSString *name in @[@"T01", @"T01topic", @"T02skip", @"T02unsure", @"T03",
+                                     @"T03back", @"T04", @"T04edit", @"T04rethink", @"T05", @"T05direct",
+                                     @"T06", @"T06active", @"T07", @"T08", @"T09",
+                                     @"T11impact", @"T11safety", @"T12"]) {
                 @autoreleasepool {
                     BOOL ok = [[Browser new] run:name width:width.intValue script:script];
                     printf("%4dpx  %-10s %s\n", width.intValue, name.UTF8String, ok ? "PASS" : "FAIL");
