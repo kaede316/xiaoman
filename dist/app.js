@@ -1,0 +1,224 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const main=$('app'), topbar=$('top'), footer=$('bottom'), overlay=$('overlay');
+const paths={
+ heart:'<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"/>',
+ book:'<path d="M12 6C8 3 5 4 2 4.5v14c3-.7 6-1 10 1.5 4-2.5 7-2.2 10-1.5v-14C19 4 16 3 12 6Zm0 0v14"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+ leaf:'<path d="M20.7 3.5C15 7 7 2.5 4 11a7 7 0 0 0 11 7c5-3 5.5-9 5.7-14.5ZM3 21c3-5 7-8 12-11"/>',
+ sprout:'<path d="M12 21c0-6 0-9 3-12M12 18C10 9 6 8 2 8c0 5 3.3 8 9.5 8M12 14c0-8 4-11 10-11 0 6-3 10-10 11"/>',
+ close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ list:'<path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/>',
+ check:'<path d="m5 12 5 5L20 7"/>',
+ enlarge:'<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
+ talk:'<path d="M21 11.5a8.8 8.8 0 0 1-9 8.5 11 11 0 0 1-4.6-1L3 21l1.3-5a8.7 8.7 0 0 1-1.3-4.5A8.8 8.8 0 0 1 12 3a8.8 8.8 0 0 1 9 8.5Z"/><path d="M8 12h.1m4 0h.1m4 0h.1"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-10v.1"/>'
+};
+function icon(key){return `<svg class="icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`;}
+const logo=`<svg aria-hidden="true" class="brandmark" width="44" height="46" viewBox="0 0 52 52" fill="none"><g stroke="#47664a" stroke-width="2" stroke-linecap="round"><path d="M22 47Q23 24 36 11M26 32Q20 23 9 19M24 39Q29 29 44 29"/></g><path d="M22 31Q8 33 4 17Q21 17 22 31M26 37Q32 23 49 27Q39 41 26 37" fill="#55805b"/><path d="M25 26Q17 21 22 13Q29 16 25 26M30 18Q24 11 30 6Q35 10 30 18M33 13Q34 4 42 3Q42 11 33 13M30 20Q35 12 45 15Q42 22 30 20M27 27Q31 19 40 22Q36 29 27 27" fill="#dda339"/></svg>`;
+const sun=`<svg class="sun" viewBox="0 0 48 33" aria-hidden="true" fill="none" stroke="#ce8c26" stroke-width="2.3" stroke-linecap="round"><path d="M2 28q20-1 43 0M10 27a13 13 0 1 1 26 0" fill="#f9cb61"/><path d="m4 15 3 2m5-12 3 5m9-8-.5 5m11-2-2.5 5m10 5-4 2"/></svg>`;
+const stroke=`<svg aria-hidden="true" class="stroke" viewBox="0 0 186 15" preserveAspectRatio="none"><path fill="#e6aa3c" d="M2 10Q79 -6 184 6L175 9Q94 3 5 14Z"/><path d="M12 14Q82 6 163 10" stroke="#df9e27" stroke-width="1.2" fill="none"/></svg>`;
+const el=(act,txt,cls='link',attrs='')=>`<button type="button" class="${cls}" data-action="${act}" ${attrs}>${txt}</button>`;
+const ref=Object.values(art).map(src=>{const img=new Image();img.src=src;return img;});
+document.documentElement.style.setProperty('--meadow','url("'+art.meadow+'")');
+document.documentElement.style.setProperty('--stories','url("'+art.stories+'")');
+let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
+let helpReturn=null, modalFocus;
+function reset(){
+ answers=questions.map(()=>null);index=0;started=false;completed=false;editing=false;
+ safetyStatus=null;ending=-1;helpReturn=null;expanded=false;
+}
+function header(v){
+ const home=v==='home', reading=v==='story', doing=['quiz','review','result'].includes(v);
+ const nav=(act,txt,active)=>el(act,txt,'navitem',active?'aria-current="page"':'');
+ return `<div class="wrap bar"><button class="brand" data-action="home" aria-label="小满首页">${logo}<span>小满</span></button>
+ <nav aria-label="主导航">${nav('home','首页',home)}${nav('resume','状态自检',doing)}${nav('library','生活漫画',reading)}${nav('about','关于小满',false)}</nav>
+ <div class="topaux">${el('help',icon('heart')+'寻求帮助','helpbtn')}${el('menu','<span></span><span></span>','menu','aria-label="打开菜单"')}</div></div>`;
+}
+function bottom(){
+ return `<div class="wrap foot">${el('about','关于小满')}${el('privacy','隐私说明')}${el('help','寻求帮助')}<span>小满 · 读一段故事，听一听自己。</span></div>`;
+}
+function home(){
+ const active=started?(completed&&!editing?'查看我的反馈':'继续自检'):'开始自检';
+ return `<section class="hero"><div class="wrap intro">
+ <h1>最近，<br>你过得<span class="under">好吗${stroke}</span>？</h1>
+ <p class="lead">用四个小问题，回望过去两周的生活。<br>不打分，也不用急着找到答案。</p>
+ <div class="cta">${el('start',icon('sprout')+active,'btn primary')}${el('library',icon('book')+'读篇漫画','btn outline')}</div>
+ <div class="meta">${icon('clock')}约 1 分钟<i></i>${icon('lock')}回答仅留在本页</div>
+ ${started?el('clear','清除本次回答','link smallclear'):''}
+ </div></section>
+ <section class="wrap shelf" id="shelf" tabindex="-1" aria-labelledby="shelf-title">
+ <div class="shelftop"><h2 id="shelf-title">${sun}生活漫画</h2><div class="switch" aria-label="漫画布局">
+ ${['grid','list'].map((type,i)=>el(type,icon(type),'switchbtn',`aria-label="${i?'列表':'画廊'}视图" aria-pressed="${layout===type}"`)).join('')}</div></div>
+ <div class="stories ${layout}">${storyCards()}</div></section>`;
+}
+function storyCards(){
+ return stories.map((s,i)=>`<button class="storyCard" data-story="${i}">
+ <span class="cover cover${i}" aria-hidden="true"></span><span class="cardbody"><span class="storyname">${s.title}${s.endings?'<em>互动</em>':''}</span><span class="synopsis">${s.summary}</span></span></button>`).join('');
+}
+function frame(body,cls=''){
+ return `<div class="journey"><div class="paper ${cls}">${body}</div></div>`;
+}
+function quiz(){
+ const q=questions[index], sel=answers[index];
+ return frame(`<div class="toolrow"><span class="kicker">${icon('sprout')} 状态自检</span>${el('clear','退出并清除','quiet')}</div>
+ <div class="progress" aria-label="第 ${index+1} 题，共 4 题">${questions.map((_,i)=>`<b class="${i<=index?'filled':''}"></b>`).join('')}<span>${index+1} / 4</span></div>
+ <h1 id="question">${q.title.replace(/[^，、。？]+[，、。？]?/g,'<span class="phrase">$&</span>')}</h1><p class="hint">${q.hint}</p>
+ <div class="options ${index===2?'multiple':''}" role="group" aria-labelledby="question">${q.options.map((label,i)=>`<button type="button" data-option="${i}" aria-pressed="${i===sel}" class="option"><span class="radio">${icon('check')}</span>${label}</button>`).join('')}</div>
+ <div class="steps">${el('back',editing?'返回回答清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${el('next',editing?'更新反馈':index===3?'查看反馈':'下一题','btn primary',sel===null?'disabled':'')}</div></div>
+ <p class="footnote">${icon('lock')}回答只用于本页的生活回顾，不提供医学诊断。刷新即清除。</p>`,'quizpaper');
+}
+function review(){
+ return frame(`<div class="kicker">${icon('list')} 本次自检</div><h1>回看你的回答</h1><p class="hint">点击任意一题修改，其他回答会保留。</p>
+ <div class="review">${questions.map((q,i)=>`<button data-edit="${i}"><span>${q.title}</span><b>${q.options[answers[i]]??'已跳过'} <small>修改</small></b></button>`).join('')}</div>
+ <div class="steps">${el('clear','退出并清除','quiet')}${el('done','返回反馈','btn primary')}</div>`);
+}
+function supportNote(){
+ return `<div class="supportnote"><strong>谢谢你告诉我这些。</strong><p>即使此刻安全，也值得把最近的感受告诉信得过的人，尽快约专业人员聊聊。如果情况变化，先照顾眼下的安全。</p>${el('help','查看支持方式','link underline')}</div>`;
+}
+function result(){
+ const rows=suggest(answers);
+ return frame(`<div class="toolrow"><span class="kicker">${icon('leaf')} 这两周的你</span>${el('clear','退出并清除','quiet')}</div>
+ ${needsSupport()?supportNote():''}
+ ${rows.map(({key,copy,source},i)=>`<section class="insight">
+ <h${i+1}>${copy[0]}</h${i+1}><p>${copy[1]}</p>
+ ${source===null?'':`<details><summary>依据哪些回答？</summary>${[source].flat().map(n=>`<p>${questions[n].title}　<strong>${questions[n].options[answers[n]]}</strong></p>`).join('')}</details>`}
+ ${i?'':`<div class="actionbox"><b>${icon('sprout')}${key==='unknown'?'给自己一点时间':'如果愿意，可以试试'}</b><p>${copy[2]}</p></div>`}</section>`).join('')}
+ <div class="steps resultsteps">${el('review','回看与修改','btn outline')}${el('library',icon('book')+'读篇漫画','btn primary')}</div>
+ <p class="footnote">本次有 ${answers.filter(a=>a===null).length} 题跳过。反馈只供自我了解，不能替代专业评估。</p>`,'resultpaper');
+}
+function reader(){
+ const s=stories[story];
+ return `<section class="reader wrap">
+ <div class="readtop">${el('return-story','返回漫画列表')}${el('zoom',icon('enlarge')+(expanded?'还原画面':'放大画面'),'quiet','aria-pressed="'+expanded+'"')}</div>
+ <div class="spread ${expanded?'bigger':''}"><div class="artpage"><img src="${art[s.image]}" alt="${s.alt} 漫画文字版可在下方展开。"></div>
+ <div class="storycopy"><span class="kicker">${icon('book')} ${s.endings?'互动故事':'生活漫画'}</span><h1>${s.title}</h1><p>${s.summary}</p>
+ <details><summary>阅读文字版</summary>${s.text.map(p=>`<p>${p}</p>`).join('')}</details>
+ ${s.endings?`<div class="choose"><h2>如果是你，怎么回妈妈？</h2>
+ ${s.endings.map(([c],i)=>`<button data-choice="${i}" class="option" aria-pressed="${ending===i}">${c}</button>`).join('')}
+ <div id="end" aria-live="polite">${ending>=0?`<p data-ending="${ending}">${s.endings[ending][1]}</p>`:''}</div></div>`:''}
+ <div class="storyactions">${story<2?`<button class="btn primary" data-story="${story+1}">读下一篇</button>`:''}${el('resume',started?'回到自检':'看看最近的自己','btn outline')}</div></div></div></section>`;
+}
+
+const immediate=`<div class="important"><h2>如果你已受伤，或可能马上伤害自己</h2><p>请立即联系当地急救，或请人陪你去最近的急诊。先到有人在的地方，远离可能伤害自己的物品，尽量别独处。</p></div>`;
+const notLive='<p class="footnote">这里没有人实时查看你的回答，网页不会联系他人或代为呼救。</p>';
+function assistance(v){
+ const tag=`<div class="kicker">${icon('heart')} 寻求帮助</div>`;
+ if(v==='safety')return frame(`${tag}<h1>先确认一下，你现在安全吗？</h1>
+ <p>你现在有可能马上伤害自己，或已经做了伤害自己的事吗？</p>
+ ${immediate}<div class="options">${el('danger','有可能，或已经受伤','option')}${el('unsure','不确定自己是否安全','option')}${el('safe','我目前安全，想继续','option')}</div>${notLive}
+ <div class="steps">${el('rethink','返回修改')}${el('clear','退出并清除','quiet')}</div>`,'support');
+ if(v==='urgent')return frame(`${tag}<h1>请现在就联系当地急救</h1>
+ <p>如果已经受伤或服用了过量药物，不要等待症状出现。请立即呼叫急救，或让人陪你去最近的急诊。</p>
+ <div class="important"><h2>先让一个人陪着你</h2><p>远离可能伤害自己的物品，走到有人在的地方。可以把下面这段话给身边的人看。</p></div>
+ <blockquote>我现在担心自己会伤害自己，请陪在我身边，帮我联系急救或去急诊。</blockquote>${notLive}
+ <div class="steps">${el('recheck','重新确认当前情况')}${el('clear','退出并清除','quiet')}</div>`,'support');
+ return frame(`${tag}<h1>现在可以找谁帮忙？</h1>${immediate}
+ <h2>想让一个人陪一会儿</h2><p>可以联系信得过的朋友、家人或同事，告诉对方你需要什么。如果开口很难，可以把这句话发给对方。</p>
+ <blockquote>我今天有点难熬。你方便过来陪我坐一会儿，或者和我通个电话吗？</blockquote>
+ <h2>想找专业的人聊聊</h2><p>可以预约当地医院的精神心理科、身心科或全科医生。如果最近有过不想醒来或伤害自己的念头，即使眼下安全，也请尽快找专业人员聊聊。</p>${notLive}
+ <div class="steps">${el('return-help','返回刚才的页面','btn primary')}${started?el('clear','退出并清除','quiet'):''}</div>`,'support');
+}
+function show(v,focus=true){
+ view=v;main.dataset.view=v;
+ topbar.innerHTML=header(v);
+ main.innerHTML=({home,quiz,review,result,story:reader}[v]||(()=>assistance(v)))();
+ footer.innerHTML=bottom();
+ document.title='小满 · '+({home:'最近，你过得好吗？',quiz:'状态自检',story:stories[story].title,result:'这两周的你',review:'回看你的回答'}[v]||'寻求帮助');
+ if(focus){window.scrollTo(0,0);main.focus({preventScroll:true});}
+}
+function needsSupport(){return answers[3]===0||answers[3]===2;}
+function finish(){
+ if(needsSupport()&&safetyStatus!=='safe'){show(safetyStatus==='urgent'?'urgent':'safety');return;}
+ editing=false;completed=true;show('result');
+}
+function resume(){
+ if(needsSupport()&&safetyStatus!=='safe'){finish();return;}
+ if(completed&&!editing){finish();return;}
+ started=true;show('quiz');
+}
+function advance(skip=false){
+ if(skip){answers[index]=null;if(index===3)safetyStatus=null;}
+ if(answers[index]===null&&!skip)return;
+ if(editing||index===3){finish();return;}
+ index++;show('quiz');
+}
+function library(){
+ if(view!=='home')show('home');
+ $('shelf').scrollIntoView({block:'start'});$('shelf').focus({preventScroll:true});
+}
+function closeModal(){
+ overlay.hidden=true;overlay.innerHTML='';document.body.classList.remove('modal');
+ [main,topbar,footer].forEach(n=>n.inert=false);
+ if(modalFocus?.isConnected)modalFocus.focus({preventScroll:true});
+}
+function modal(which){
+ modalFocus=document.activeElement;
+ const texts={
+  clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
+  menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
+  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。四个问题用于生活回顾，建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
+  privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
+ };
+ const [t,b]=texts[which];
+ overlay.innerHTML=`<div class="popup" role="dialog" aria-modal="true" aria-labelledby="dialogHead">${el('cancel',icon('close'),'x','aria-label="关闭"')}<h2 id="dialogHead">${t}</h2>${b}</div>`;
+ overlay.hidden=false;document.body.classList.add('modal');[main,topbar,footer].forEach(n=>n.inert=true);overlay.querySelector('button').focus();
+}
+document.addEventListener('keydown',ev=>{
+ if(overlay.hidden)return;
+ if(ev.key==='Escape')closeModal();
+ if(ev.key==='Tab'){
+  const buttons=Array.from(overlay.querySelectorAll('button'));
+  const edge=ev.shiftKey?0:buttons.length-1;
+  if(document.activeElement===buttons[edge]){ev.preventDefault();buttons[buttons.length-1-edge].focus();}
+ }
+});
+function help(){
+ if(view==='help'||view==='urgent'){window.scrollTo(0,0);return;}
+ helpReturn={view,y:window.scrollY};show('help');
+}
+function setLayout(type){
+ layout=type;
+ main.querySelector('.stories').className='stories '+type;
+ main.querySelectorAll('.switchbtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===type)));
+}
+const actions={
+ start:resume, resume, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
+ home:()=>show('home'), cancel:()=>{}, next:()=>advance(),skip:()=>advance(true),
+ back:()=>{if(editing){editing=false;show('review');}else if(index>0){index--;show('quiz');}else show('home');},
+ review:()=>show('review'),done:finish,
+ 'return-help':()=>{const prev=helpReturn||{view:'home',y:0};show(prev.view);window.scrollTo(0,prev.y);},
+ 'confirm-clear':()=>{reset();show('home');},
+ rethink:()=>show('quiz'),recheck:()=>{safetyStatus=null;show('safety');},
+ danger:()=>{safetyStatus='urgent';show('urgent');},unsure:()=>actions.danger(),
+ safe:()=>{safetyStatus='safe';finish();},
+ 'return-story':()=>{show('home');library();main.querySelector('[data-story="'+story+'"]')?.focus({preventScroll:true});},
+ zoom:()=>{expanded=!expanded;show('story');main.querySelector('.artpage').scrollIntoView({block:'start'});}
+};
+document.addEventListener('click',e=>{
+ if(e.target===overlay){closeModal();return;}
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ const d=b.dataset;
+ if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
+ if(d.action){if(['clear','privacy','about','menu'].includes(d.action))modal(d.action);else actions[d.action]?.();return;}
+ if(d.option!==undefined){
+  answers[index]=Number(d.option);
+  if(index===3){safetyStatus=null;if(needsSupport()){show('safety');return;}}
+  main.querySelectorAll('[data-option]').forEach(n=>n.setAttribute('aria-pressed',String(b===n)));
+  main.querySelector('[data-action="next"]').disabled=false;
+ }else if(d.edit!==undefined){
+  editing=true;index=Number(d.edit);show('quiz');
+ }else if(d.story!==undefined){
+  story=Number(d.story);ending=-1;expanded=false;show('story');
+ }else if(d.choice!==undefined){
+  ending=Number(d.choice);
+  main.querySelectorAll('[data-choice]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+  $('end').innerHTML=`<p data-ending="${ending}">${stories[story].endings[ending][1]}</p>`;
+  if($('end').getBoundingClientRect().bottom>window.innerHeight)$('end').scrollIntoView({block:'nearest'});
+ }
+});
+window.addEventListener('pagehide',()=>{closeModal();reset();show('home',false);});
+window.addEventListener('pageshow',e=>{if(e.persisted){reset();show('home');}});
+reset();show('home',false);
