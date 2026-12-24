@@ -23,7 +23,7 @@ static NSString *origin;
         return request;
     // Only the fixed release key on known assets is allowed during initial loading.
     // During privacy checks all subsequent requests remain forbidden.
-    BOOL releaseAsset = [url.query isEqualToString:@"v=0.5.0"] &&
+    BOOL releaseAsset = [url.query isEqualToString:@"v=0.5.1"] &&
         [@[@"/style.css", @"/content.js", @"/checkin.js", @"/feedback.js", @"/adapt.js", @"/app.js"]
          containsObject:url.path];
     if (self.watchRequests || ![url.absoluteString hasPrefix:origin] ||
@@ -65,7 +65,8 @@ static NSString *origin;
     }
     self.offline = [name isEqualToString:@"T07"] || [name hasPrefix:@"T17"];
     self.watchRequests = [name hasPrefix:@"T06"] || [name hasPrefix:@"T16"] ||
-                         [name hasPrefix:@"T18"] || [name hasPrefix:@"T19"] || [name hasPrefix:@"T20"] || [name hasPrefix:@"T21"];
+                         [name hasPrefix:@"T18"] || [name hasPrefix:@"T19"] || [name hasPrefix:@"T20"] ||
+                         [name hasPrefix:@"T21"] || [name hasPrefix:@"T22"] || [name hasPrefix:@"T23"];
     [self.view.windowScriptObject setValue:self forKey:@"driver"];
     NSString *source = [NSString stringWithFormat:@"(() => { try {\n%@\n%@(); return 'OK'; } "
         "catch(e) { return String(e) + ' line ' + e.line; } })()", script, name];
@@ -120,7 +121,8 @@ int main(int argc, char **argv) {
                                      @"T06", @"T06active", @"T07", @"T08", @"T09",
                                      @"T11impact", @"T11safety", @"T12",
                                      @"T15grid", @"T15list", @"T16quiz", @"T16result", @"T16safety", @"T17zoom",
-                                     @"T18modes", @"T18empty", @"T19swap", @"T19edit", @"T20safety", @"T21combined"]) {
+                                     @"T18modes", @"T18empty", @"T19swap", @"T19edit", @"T20safety", @"T21combined",
+                                     @"T22advance", @"T23double"]) {
                 @autoreleasepool {
                     BOOL ok = [[Browser new] run:name width:width.intValue script:script];
                     printf("%4dpx  %-10s %s\n", width.intValue, name.UTF8String, ok ? "PASS" : "FAIL");

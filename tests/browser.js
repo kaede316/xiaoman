@@ -60,7 +60,7 @@ function click(selector) {
 
 function doAction(name) { click(action(name)); }
 
-function question(index, selected = null) {
+function question(index, selected = null, editing = false) {
   screen('quiz');
   const id = 'Q' + (index + 1);
   const progress = get('.progress');
@@ -76,7 +76,14 @@ function question(index, selected = null) {
     check(button.getAttribute('aria-pressed') === String(i === selected), `${id} unexpected selection`);
   });
   get(action('skip'));
-  check(page.querySelector(action('next'))?.disabled === (selected === null), `${id} next button state`);
+  if (editing) {
+    const confirm = page.querySelector(action('next'));
+    check(confirm?.innerText === '更新反馈' && confirm.disabled === (selected === null),
+      id + ' missing edit confirmation');
+  } else {
+    check(!page.querySelector(action('next')), id + ' redundant next button');
+    if (index) check(get(action('back')).innerText === '上一题', id + ' cannot go back');
+  }
 }
 
 function quiz(answers) {
@@ -86,9 +93,6 @@ function quiz(answers) {
     question(index);
     if (answer === null) return doAction('skip');
     click(option(answer));
-    if (index === 14 && answer !== 1) return; // Q15 routes to safety on selection.
-    check(get(option(answer)).getAttribute('aria-pressed') === 'true', 'selection lost');
-    doAction('next');
   });
 }
 
@@ -177,7 +181,7 @@ function T03() {
   T01();
   review(normal);
   click(edit(12));
-  question(12, 1);
+  question(12, 1, true);
   click(option(2));
   doAction('back');
   checkList(normal);
@@ -185,7 +189,7 @@ function T03() {
   result(rest);
   review(normal);
   click(edit(12));
-  question(12, 1);
+  question(12, 1, true);
   click(option(2));
   doAction('next');
   result(connection);
@@ -195,7 +199,7 @@ function T03() {
   answers[12] = 2;
   review(answers);
   click(edit(12));
-  question(12, 2);
+  question(12, 2, true);
   doAction('skip');
   screen('result');
   answers[12] = null;
@@ -208,12 +212,14 @@ function T03back() {
   doAction('back');
   question(0, 0);
   click(option(4));
+  question(1);
+  doAction('back');
   question(0, 4);
   doAction('help');
   immediate('help');
   doAction('return-help');
   question(0, 4);
-  doAction('next');
+  click(option(4));
   question(1);
   doAction('clear');
   doAction('confirm-clear');
@@ -249,7 +255,7 @@ function T04edit() {
   for (const answer of [2, 0]) {
     review(answers);
     click(edit(14));
-    question(14, answers[14]);
+    question(14, answers[14], true);
     click(option(answer));
     safety();
     doAction('safe');
@@ -280,7 +286,6 @@ function T04rethink() {
   doAction('rethink');
   question(14, 0);
   click(option(1));
-  doAction('next');
   result(rest);
   review(normal);
 }
@@ -445,7 +450,7 @@ function T11impact() {
   check(!page.querySelector('.supportnote'), 'Q14 treated as Q15');
   review(answers);
   click(edit(13));
-  question(13, 2);
+  question(13, 2, true);
   click(option(1));
   doAction('next');
   result(rest);
@@ -489,13 +494,13 @@ function T12() {
   }
   checkRest(false);
   click(edit(7));
-  question(7, 4);
+  question(7, 4, true);
   click(option(1));
   doAction('next');
   answers[7] = 1;
   checkRest(true);
   click(edit(7));
-  question(7, 1);
+  question(7, 1, true);
   doAction('skip');
   answers[7] = null;
   checkRest(false);
@@ -576,11 +581,13 @@ function T16quiz() {
   watchPrivacy();
   quiz(normal.slice(0,7));
   click(option(4));
+  question(8);
+  doAction('back');
   visitLastComic(1);
   question(7,4);
   doAction('back');
   question(6,normal[6]);
-  doAction('next');
+  click(option(normal[6]));
   visitLastComic(null);
   question(7,4);
 }
@@ -837,4 +844,54 @@ function T21combined() {
   result(rest);
   check(!observationPairs().some(item=>item.includes('Q05/')), 'cleared answer in evidence');
   check(!selectMode('short').includes('账单'), 'cleared answer in action');
+}
+
+// One activation per answer, including reselecting an answer after going back.
+function T22advance() {
+  watchPrivacy();
+  click('main ' + action('start'));
+  click(option(0));
+  question(1);
+  click(option(1));
+  question(2);
+  doAction('back');
+  question(1, 1);
+  doAction('back');
+  question(0, 0);
+  click(option(normal[0]));
+  question(1, 1);
+  click(option(1));
+  question(2);
+  doAction('back');
+  question(1, 1);
+  click(option(normal[1]));
+  for (let index = 2; index < normal.length; index++) {
+    question(index);
+    click(option(normal[index]));
+  }
+  result(rest);
+  review(normal);
+}
+
+// The second click of a double-click can hit a newly rendered answer button.
+function T23double() {
+  watchPrivacy();
+  click('main ' + action('start'));
+  const rect = get(option(0)).getBoundingClientRect();
+  function press(detail) {
+    get(option(0)).dispatchEvent(new MouseEvent('click', {
+      bubbles:true, cancelable:true, detail,
+      clientX:Math.round(rect.left + rect.width / 2),
+      clientY:Math.round(rect.top + rect.height / 2)
+    }));
+    inspect();
+  }
+  press(1);
+  question(1);
+  press(2);
+  question(1);
+  click(option(3));
+  question(2);
+  doAction('back');
+  question(1, 3);
 }

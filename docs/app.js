@@ -28,7 +28,7 @@ for(const key of new Set(stories.map(s=>s.cover || 'stories'))){
  document.documentElement.style.setProperty('--cover-'+key,'url("'+art[key]+'")');
 }
 let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
-let helpReturn=null, modalFocus, draft=null;
+let helpReturn=null, modalFocus, draft=null, lastAnswerTap=null;
 // 反馈偏好与原答分开。只在确认修改、主动清除或离开页面时重置。
 let actionMode, alternateTopic;
 function resetPreferences(){
@@ -37,6 +37,7 @@ function resetPreferences(){
 }
 function reset(){
  resetPreferences();
+ lastAnswerTap=null;
  answers=questions.map(()=>null);index=0;started=false;completed=false;editing=false;
  safetyStatus=null;draft=null;modalFocus=null;ending=-1;helpReturn=null;expanded=false;
 }
@@ -75,7 +76,8 @@ function quiz(){
   const q = questions[index];
   const selection = editing ? draft.answer : answers[index];
   const title = q.keepTogether ? q.title.replace(q.keepTogether, '<span class="phrase">$&</span>') : q.title;
-  const last = index === questions.length - 1;
+  const confirmEdit = editing ? el('next','更新反馈','btn primary',selection===null?'disabled':'') : '';
+  const autoHint = !editing && index===0 ? ' 选好后自动进入下一题。' : '';
   const number = index + 1;
   const options = q.options.map((label,i) => {
     const days = q.intervals?.[i];
@@ -86,9 +88,9 @@ function quiz(){
     <div class="progress" role="progressbar" aria-label="当前题目" aria-valuemin="1" aria-valuenow="${number}" aria-valuemax="${questions.length}" aria-valuetext="第 ${number} 题，共 ${questions.length} 题">
       ${questions.map((_,i)=>`<b class="${i<=index?'filled':''}"></b>`).join('')}<span>${number} / ${questions.length}</span>
     </div>
-    <h1 id="question">${title}</h1><p class="hint" id="questionHint">${q.hint}</p>
+    <h1 id="question" tabindex="-1">${title}</h1><p class="hint" id="questionHint">${q.hint}${autoHint}</p>
     <div class="options ${q.multipleColumns?'multiple':''}" role="group" aria-labelledby="question" aria-describedby="questionHint">${options}</div>
-    <div class="steps">${el('back',editing?'返回清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${el('next',editing?'更新反馈':last?'查看反馈':'下一题','btn primary',selection===null?'disabled':'')}</div></div>
+    <div class="steps">${el('back',editing?'返回清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${confirmEdit}</div></div>
     <p class="footnote">${icon('lock')}可跳过任何一题。回答仅留在本页，刷新即清除。</p>`,'quizpaper');
 }
 
@@ -214,7 +216,11 @@ function show(v,focus=true){
  main.innerHTML=({home,quiz,review,result,story:reader}[v]||(()=>assistance(v)))();
  footer.innerHTML=bottom();
  document.title='小满 · '+({home:'最近，你过得好吗？',quiz:'状态自检',story:stories[story].title,result:'这两周的你',review:'回看你的回答'}[v]||'寻求帮助');
- if(focus){window.scrollTo(0,0);main.focus({preventScroll:true});}
+ if(focus){
+   window.scrollTo(0,0);
+   const target=v==='quiz' ? $('question') : main;
+   target.focus({preventScroll:true});
+ }
 }
 // 编辑时保留原答案，确认才写入。新选择涉及安全时，立即显示帮助。
 function safetyAnswer(){
@@ -337,15 +343,30 @@ const actions={
    main.querySelector('.readtop').scrollIntoView({block:'start'});
  }
 };
+// 新题目可能出现在原选项的位置。只拦截原地快速连点，键盘操作无需等待。
+function repeatedAnswerTap(e, isAnswer){
+ const previous=lastAnswerTap;
+ lastAnswerTap=null;
+ if(!e.detail)return false;
+ const now=performance.now();
+ if(previous && now-previous.time<300 && Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<16){
+   lastAnswerTap=previous;
+   return true;
+ }
+ if(isAnswer)lastAnswerTap={time:now,x:e.clientX,y:e.clientY};
+ return false;
+}
 document.addEventListener('click',e=>{
  if(e.target===overlay){closeModal();return;}
  const b=e.target.closest('button');if(!b||b.disabled)return;
  const d=b.dataset;
+ if(repeatedAnswerTap(e,d.option!==undefined && !editing))return;
  if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
  if(d.action){if(['clear','privacy','about','menu'].includes(d.action))modal(d.action);else actions[d.action]?.();return;}
  if(d.mode!==undefined){selectAction(b);return;}
  if(d.option!==undefined){
   choose(Number(d.option));
+  if(!editing){advance();return;}
   if(index===safetyIndex && requiresCheck()){show('safety');return;}
   main.querySelectorAll('[data-option]').forEach(n=>n.setAttribute('aria-pressed',String(b===n)));
   main.querySelector('[data-action="next"]').disabled=false;
