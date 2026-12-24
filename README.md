@@ -1,4 +1,4 @@
-# 小满 · v0.4
+# 小满 · v0.5
 
 **[打开小满 · 在线体验](https://kaede316.github.io/xiaoman/)**　手机和电脑均可直接访问，无需登录或下载。
 
@@ -24,12 +24,15 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory docs
 
 - 前 12 题回顾当下感受、未来期待、现实压力、休息、情感连接与自主选择。最后 3 题分别询问最想减轻的负担、日常影响与安全。每题都可以跳过。
 - 反馈先照顾安全和生活受影响的情况，再从读者主动选择的主题出发。可展开「依据哪些回答？」或回改任一题。跳过与「说不清」分别记录，均不作为否定答案。安全题选「有」或「说不清」会先打开支持页。
+- 在结果页可以把原建议换成适合「时间很少」「想自己来」或「今天先歇歇」的做法。若有第二个想先处理的主题，点「看看这件事能怎么做」即可切换。原回答和帮助提示保持不变。
 - 回答只暂存于当前页面内存。回到首页可继续，刷新或确认清除后重置。不接账号、埋点、外部字体、在线 AI 或数据库。漫画选择不会改变自检结果。
 - 四篇漫画可以连续阅读、放大或切换文字版。第三篇有三种结局，第四篇[《你最近在期待什么？》](docs/assets/bus.jpg)为 9∶16 六格漫画，读完可选择回应，也可以直接离开。
 
 ## 网站部署
 
 GitHub Pages 的发布源选 `Deploy from a branch`，分支选 `main`，目录选 `/docs`。只将网页资源放进这个目录，测试、导出工具和项目记录留在外面。提交网页更新后，可在 Actions 查看 Pages 发布进度。
+
+更新脚本或样式时，同步调整 `docs/index.html` 的六处资源版本号和 `tests/webkit.m` 的版本检查，避免浏览器混用旧规则和新界面。导出工具会移除版本参数，将所有资源嵌入一个文件。
 
 在线访问时，[GitHub Pages 会出于安全目的记录访客 IP 地址](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)。网页不上传自检回答。请勿在公开的 Issues 或讨论中填写个人答题内容。
 
@@ -39,6 +42,7 @@ GitHub Pages 的发布源选 `Deploy from a branch`，分支选 `main`，目录�
 | --- | --- |
 | [docs/checkin.js](docs/checkin.js) | 题号、题目、选项、天数范围和支持页触发条件 |
 | [docs/feedback.js](docs/feedback.js) | 按回答选择建议，去除重复主题，保留依据 |
+| [docs/adapt.js](docs/adapt.js) | 根据当前主题和读者选择，给出不同的做法 |
 | [docs/app.js](docs/app.js) | 答题、回改、支持页、清除与漫画导航 |
 | [docs/content.js](docs/content.js) | 漫画图文及互动结局 |
 | [docs/style.css](docs/style.css) | 手机与桌面布局、键盘焦点样式 |
@@ -49,10 +53,10 @@ GitHub Pages 的发布源选 `Deploy from a branch`，分支选 `main`，目录�
 在项目根目录运行。下方命令使用 macOS 的 JavaScriptCore 和 WebKit，浏览器测试需 Xcode Command Line Tools。全部输入均为模拟数据。单文件测试只提供导出的 HTML 和测试空白页，可发现意外的外部依赖。
 
 ```sh
-/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc docs/checkin.js docs/feedback.js tests/rules.js
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc docs/checkin.js docs/feedback.js docs/adapt.js tests/rules.js
 python3 tools/export.py
 python3 tests/browser.py
 python3 tests/browser.py --standalone build/xiaoman.html
 ```
 
-规则测试覆盖指定场景、任意两题的选项组合和前 12 题的两端频次组合。浏览器测试每版运行 25 条路径，每条覆盖 320、390、1440 像素三种宽度。测试验证程序行为。自编题目尚未经过专业内容审阅，地区资源仍待核验。
+规则测试覆盖指定场景、任意两题的选项组合和前 12 题的两端频次组合。浏览器测试每版运行 31 条路径，每条覆盖 320、390、1440 像素三种宽度。测试验证程序行为。自编题目尚未经过专业内容审阅，地区资源仍待核验。

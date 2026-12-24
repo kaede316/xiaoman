@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const main=$('app'), topbar=$('top'), footer=$('bottom'), overlay=$('overlay');
 const paths={
+ switchTopic:'<path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/>',
  heart:'<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"/>',
  book:'<path d="M12 6C8 3 5 4 2 4.5v14c3-.7 6-1 10 1.5 4-2.5 7-2.2 10-1.5v-14C19 4 16 3 12 6Zm0 0v14"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
@@ -28,7 +29,14 @@ for(const key of new Set(stories.map(s=>s.cover || 'stories'))){
 }
 let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
 let helpReturn=null, modalFocus, draft=null;
+// 反馈偏好与原答分开。只在确认修改、主动清除或离开页面时重置。
+let actionMode, alternateTopic;
+function resetPreferences(){
+  actionMode='original';
+  alternateTopic=false;
+}
 function reset(){
+ resetPreferences();
  answers=questions.map(()=>null);index=0;started=false;completed=false;editing=false;
  safetyStatus=null;draft=null;modalFocus=null;ending=-1;helpReturn=null;expanded=false;
 }
@@ -103,27 +111,66 @@ function impactNote(answer){
     ${el('help','了解专业支持','link underline')}</section>`;
 }
 
-function insight(row,i,values){
-  const [title, observation, action] = row.copy;
-  const evidence = row.source.map(id=>{
-    const q = questionById[id];
+function actionPanel(row, values){
+  const choices=actionChoices(row,values);
+  const selected=choices.find(c=>c.id===actionMode) || choices[0];
+  const adjustable=choices.length>1;
+  const title=adjustable?'哪种做法适合现在的你？':row.key==='fine'?'就到这里也可以':'给自己一点时间';
+  return `<div class="actionbox">
+    <b>${icon('sprout')}${title}</b>
+    ${adjustable?`<div class="modes" role="group" aria-label="选择适合此刻的做法">
+      ${choices.map(c=>`<button type="button" data-mode="${c.id}" aria-pressed="${c.id===selected.id}" aria-controls="advice">${c.label}</button>`).join('')}
+    </div>`:''}
+    <p id="advice" aria-live="polite" aria-atomic="true">${selected.text}</p>
+  </div>`;
+}
+function insight(row,i,values,canSwap){
+  const [title,observation]=row.copy;
+  const evidence=row.source.map(id=>{
+    const q=questionById[id];
     return `<p data-evidence="${id}">${q.title}<strong>${q.options[values[id]]}</strong></p>`;
   }).join('');
   return `<section class="insight">
-    <h${i+1}>${title}</h${i+1}><p>${observation}</p>
+    <h${i+1}${i?'':' tabindex="-1"'}>${title}</h${i+1}><p>${observation}</p>
     ${evidence?`<details><summary>依据哪些回答？</summary>${evidence}</details>`:''}
-    ${i?'':`<div class="actionbox"><b>${icon('sprout')}${row.key==='unknown'?'给自己一点时间':'如果愿意，可以试试'}</b><p>${action}</p></div>`}</section>`;
+    ${i===0?actionPanel(row,values):canSwap?el('swap-topic',icon('switchTopic')+'看看这件事能怎么做','swap-link link'):''}
+  </section>`;
 }
-
+function displayedRows(values){
+  const rows=suggest(values);
+  if(alternateTopic && rows.length===2) rows.reverse();
+  return rows;
+}
+function selectAction(button){
+  const values=byQuestion(answers);
+  const choice=actionChoices(displayedRows(values)[0],values).find(c=>c.id===button.dataset.mode);
+  if(!choice)return;
+  actionMode=choice.id;
+  main.querySelectorAll('[data-mode]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  $('advice').textContent=choice.text;
+  // 只在看不全时轻移滚动位置，保留键盘焦点和已展开的回答依据。
+  if($('advice').getBoundingClientRect().bottom>innerHeight) $('advice').scrollIntoView({block:'nearest'});
+}
+function swapTopic(){
+  const rows=suggest(byQuestion(answers));
+  if(rows.length!==2 || rows[0].key==='fine' || requiresCheck())return;
+  alternateTopic=!alternateTopic;
+  actionMode='original';
+  show('result',false);
+  const heading=main.querySelector('.insight h1');
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start'});
+}
 function result(){
-  const values = byQuestion(answers);
-  const rows = suggest(values);
+  const values=byQuestion(answers);
+  const rows=displayedRows(values);
+  const canSwap=rows.length===2 && rows[0].key!=='fine';
   const skipped = answers.filter(a=>a===null).length;
   const uncertain = questions.filter((q,i)=>q.options[answers[i]]==='说不清').length;
   return frame(`<div class="toolrow"><span class="kicker">${icon('leaf')} 这两周的你</span>${el('clear','退出并清除','quiet')}</div>
     ${needsSupport(values.Q15)?supportNote():''}
     ${needsAppointment(values.Q14)?impactNote(values.Q14):''}
-    ${rows.map((row,i)=>insight(row,i,values)).join('')}
+    ${rows.map((row,i)=>insight(row,i,values,canSwap)).join('')}
     <div class="steps resultsteps">${el('review','回看与修改','btn outline')}${el('library',icon('book')+'读篇漫画','btn primary')}</div>
     <p class="footnote">${skipped || uncertain ? '跳过 '+skipped+' 题，选「说不清」'+uncertain+' 题。':''}反馈仅供生活回顾，不能替代专业评估。</p>`,'resultpaper');
 }
@@ -181,7 +228,10 @@ function finish(){
     show(safetyStatus==='urgent'?'urgent':'safety');
     return;
   }
-  if(editing) answers[index]=draft.answer;
+  if(editing && answers[index]!==draft.answer){
+    answers[index]=draft.answer;
+    resetPreferences();
+  }
   editing=false;
   draft=null;
   completed=true;
@@ -262,6 +312,7 @@ function setLayout(type){
  main.querySelectorAll('.switchbtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===type)));
 }
 const actions={
+ 'swap-topic':swapTopic,
  start:resume, resume, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
  home:()=>show('home'), cancel:()=>{}, next:()=>advance(),skip:()=>advance(true),
  back:previous,
@@ -292,6 +343,7 @@ document.addEventListener('click',e=>{
  const d=b.dataset;
  if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
  if(d.action){if(['clear','privacy','about','menu'].includes(d.action))modal(d.action);else actions[d.action]?.();return;}
+ if(d.mode!==undefined){selectAction(b);return;}
  if(d.option!==undefined){
   choose(Number(d.option));
   if(index===safetyIndex && requiresCheck()){show('safety');return;}

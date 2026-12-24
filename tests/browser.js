@@ -650,3 +650,191 @@ function T17zoom() {
   doAction('return-story');
   empty();
 }
+
+// Presentation choices affect one suggestion only. No real answers are used.
+const modeButton = id => `.actionbox [data-mode="${id}"]`;
+function activeMode(expected) {
+  result();
+  check(get('.insight').contains(get('.actionbox')), 'action not attached to first observation');
+  check(all('[data-mode]').length === 4, 'expected one set of four actions');
+  for (const id of ['original', 'short', 'alone', 'pause']) {
+    const button = get(modeButton(id));
+    check(button.innerText.trim() && button.getAttribute('aria-pressed') === String(id === expected),
+      'incorrect action selection: ' + id);
+  }
+  return get('.actionbox p').innerText.trim();
+}
+
+function selectMode(id) {
+  click(modeButton(id));
+  return activeMode(id);
+}
+
+function observationPairs() {
+  return all('.insight').map(row => {
+    const evidence = [...row.querySelectorAll('[data-evidence]')];
+    check(evidence.length, 'observation lost its evidence');
+    return [row.querySelector('h1,h2').innerText.trim(),
+      ...evidence.map(item => item.dataset.evidence + '/' + item.textContent.trim())].join('|');
+  });
+}
+
+function sameObservations(expected, reason) {
+  check(JSON.stringify(observationPairs()) === JSON.stringify(expected), reason);
+}
+
+function T18modes() {
+  watchPrivacy();
+  quiz(normal);
+  const original = activeMode('original');
+  const observations = observationPairs();
+  const actions = new Set([original]);
+  for (const id of ['short', 'alone', 'pause']) {
+    actions.add(selectMode(id));
+    sameObservations(observations, 'mode changed observations');
+  }
+  check(actions.size === 4, 'same action for different needs');
+  check(selectMode('original') === original, 'could not restore original action');
+  doAction('swap-topic');
+  selectMode('alone');
+  doAction('clear');
+  doAction('confirm-clear');
+  empty();
+  quiz(normal);
+  check(activeMode('original') === original, 'previous action survived clear');
+  sameObservations(observations, 'previous order survived clear');
+  review(normal);
+}
+
+function T18empty() {
+  watchPrivacy();
+  quiz(skipped);
+  noConclusion();
+  check(!page.querySelector('[data-mode], [data-action="swap-topic"]'), 'unknown prompted actions');
+  review(skipped);
+  click(edit(12));
+  click(option(1));
+  doAction('next');
+  activeMode('original');
+  check(!page.querySelector(action('swap-topic')), 'swap offered with just one topic');
+  doAction('clear');
+  doAction('confirm-clear');
+  empty();
+  const fine = skipped.slice();
+  fine[0] = 3; // A positive observation may accompany the explicit "nothing for now".
+  fine[12] = 6;
+  quiz(fine);
+  result('按自己的节奏来');
+  check(!page.querySelector('[data-mode], [data-action="swap-topic"]'), 'fine prompted actions');
+  review(fine);
+}
+
+function T19swap() {
+  watchPrivacy();
+  quiz(normal);
+  const original = activeMode('original');
+  const pair = observationPairs();
+  check(pair.length === 2 && pair[0] !== pair[1], 'expected two distinct topics');
+  selectMode('short');
+  doAction('swap-topic');
+  check(activeMode('original') !== original, 'second topic kept first action');
+  const reversed = pair.slice().reverse();
+  sameObservations(reversed, 'evidence did not follow its topic');
+  const adjusted = selectMode('alone');
+  doAction('help');
+  immediate('help');
+  doAction('return-help');
+  check(activeMode('alone') === adjusted, 'lost selection after help');
+  visitLastComic(1);
+  check(activeMode('alone') === adjusted, 'lost selection after story');
+  sameObservations(reversed, 'lost order after navigation');
+  doAction('swap-topic');
+  check(activeMode('original') === original, 'original action not restored after second swap');
+  sameObservations(pair, 'original observations not restored');
+  review(normal);
+}
+
+function T19edit() {
+  watchPrivacy();
+  quiz(normal);
+  doAction('swap-topic');
+  const chosen = selectMode('pause');
+  const order = observationPairs();
+  review(normal);
+  click(edit(12));
+  click(option(4));
+  doAction('back');
+  checkList(normal);
+  doAction('done');
+  check(activeMode('pause') === chosen, 'cancelled edit reset selection');
+  sameObservations(order, 'cancelled edit reordered topics');
+  review(normal);
+  click(edit(12));
+  click(option(4));
+  doAction('next');
+  activeMode('original');
+  topicEvidence('自己的时间');
+  check(!page.textContent.includes(chosen), 'previous suggested action survived edit');
+  const changed = normal.slice();
+  changed[12] = 4;
+  review(changed);
+}
+
+function T20safety() {
+  watchPrivacy();
+  const answers = normal.slice();
+  answers[13] = 3;
+  answers[14] = 2;
+  quiz(answers);
+  safety();
+  doAction('unsure');
+  immediate('urgent');
+  check(!page.querySelector('.actionbox, [data-mode], [data-action="swap-topic"]'),
+    'urgent support obscured by ordinary actions');
+  doAction('recheck');
+  safety();
+  doAction('safe');
+  function priority(mode) {
+    activeMode(mode);
+    impact(3);
+    check(get('.supportnote').compareDocumentPosition(get('.impact')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'support no longer precedes daily impact');
+  }
+  priority('original');
+  selectMode('pause');
+  priority('pause');
+  doAction('swap-topic');
+  priority('original');
+  selectMode('short');
+  priority('short');
+  review(answers);
+  click(edit(14));
+  click(option(0));
+  safety();
+  doAction('safe');
+  priority('original');
+}
+
+// A new result UI alone is insufficient. Verify the cross-topic rule loaded too.
+function T21combined() {
+  watchPrivacy();
+  const answers = skipped.slice();
+  answers[4] = 3;
+  answers[6] = 3;
+  answers[9] = 3;
+  answers[12] = 1;
+  quiz(answers);
+  result('惦记着开销，也想歇一会儿');
+  const rows = observationPairs();
+  check(rows.length === 2 && rows[0].includes('Q05/') && rows[0].includes('Q07/') &&
+    rows[0].includes('Q13/') && rows[1].includes('Q10/'), 'cross-topic evidence');
+  check(selectMode('short').includes('账单'), 'missing contextual bill tip');
+  doAction('swap-topic');
+  check(!selectMode('short').includes('账单'), 'stale context');
+  review(answers);
+  click(edit(4));
+  doAction('skip');
+  result(rest);
+  check(!observationPairs().some(item=>item.includes('Q05/')), 'cleared answer in evidence');
+  check(!selectMode('short').includes('账单'), 'cleared answer in action');
+}

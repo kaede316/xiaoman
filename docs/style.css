@@ -262,3 +262,25 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
   .days{font-size:.82rem}
   .quizpaper .steps{flex-wrap:wrap}
 }
+
+/* 每次只显示一条做法。较窄的屏幕下让四个按钮分成两行。 */
+.resultpaper .insight h1{scroll-margin-top:calc(var(--head) + 24px)}
+.insight h1:focus{outline:none}
+.insight summary{width:fit-content;min-height:44px}
+.resultpaper .actionbox{margin-top:12px;padding:21px 22px;background:#eef3e9;border:1px solid #dce7d6}
+.actionbox b{color:#315c3f;letter-spacing:.02em}
+.actionbox p{line-height:1.85;scroll-margin-bottom:24px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0 15px}
+.modes button{min-height:44px;border:1px solid #c4d3bd;border-radius:13px;background:#fffef9;color:#3d5945;font-size:.94rem;font-weight:500;padding:6px 4px}
+.modes button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+.swap-link{padding:8px 14px;border-radius:22px;border:1px solid #93a890;margin-top:6px;font-size:.94rem;min-height:44px}
+.swap-link .icon{width:1.12em}
+@media(hover:hover){
+ .modes button[aria-pressed=false]:hover,.swap-link:hover{background:#f6f9f1;border-color:#47664a}
+}
+@media(max-width:565px){
+ .modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .resultpaper .actionbox{padding:16px}
+ .actionbox b{font-size:.96rem}
+ .resultpaper .steps{row-gap:12px}
+}
