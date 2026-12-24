@@ -23,7 +23,9 @@ const stroke=`<svg aria-hidden="true" class="stroke" viewBox="0 0 186 15" preser
 const el=(act,txt,cls='link',attrs='')=>`<button type="button" class="${cls}" data-action="${act}" ${attrs}>${txt}</button>`;
 const ref=Object.values(art).map(src=>{const img=new Image();img.src=src;return img;});
 document.documentElement.style.setProperty('--meadow','url("'+art.meadow+'")');
-document.documentElement.style.setProperty('--stories','url("'+art.stories+'")');
+for(const key of new Set(stories.map(s=>s.cover || 'stories'))){
+ document.documentElement.style.setProperty('--cover-'+key,'url("'+art[key]+'")');
+}
 let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
 let helpReturn=null, modalFocus, draft=null;
 function reset(){
@@ -56,7 +58,7 @@ function home(){
 }
 function storyCards(){
  return stories.map((s,i)=>`<button class="storyCard" data-story="${i}">
- <span class="cover cover${i}" aria-hidden="true"></span><span class="cardbody"><span class="storyname">${s.title}${s.endings?'<em>互动</em>':''}</span><span class="synopsis">${s.summary}</span></span></button>`).join('');
+ <span class="cover cover${i}${s.cover?' individual':''}" style="background-image:var(--cover-${s.cover || 'stories'});background-position:50% ${s.coverPosition || '50%'}" aria-hidden="true"></span><span class="cardbody"><span class="storyname">${s.title}${s.endings?'<em>互动</em>':''}</span><span class="synopsis">${s.summary}</span></span></button>`).join('');
 }
 function frame(body,cls=''){
  return `<div class="journey"><div class="paper ${cls}">${body}</div></div>`;
@@ -130,13 +132,14 @@ function reader(){
  const s=stories[story];
  return `<section class="reader wrap">
  <div class="readtop">${el('return-story','返回漫画列表')}${el('zoom',icon('enlarge')+(expanded?'还原画面':'放大画面'),'quiet','aria-pressed="'+expanded+'"')}</div>
- <div class="spread ${expanded?'bigger':''}"><div class="artpage"><img src="${art[s.image]}" alt="${s.alt} 漫画文字版可在下方展开。"></div>
- <div class="storycopy"><span class="kicker">${icon('book')} ${s.endings?'互动故事':'生活漫画'}</span><h1>${s.title}</h1><p>${s.summary}</p>
+ ${expanded?'<p class="zoom-hint">可以左右滑动画面，或展开下方文字版。</p>':''}
+ <div class="spread ${expanded?'bigger':''}"><div class="artscroll" ${expanded?'tabindex="0" role="region" aria-label="放大的漫画，可左右滚动"':''}><div class="artpage"><img src="${art[s.image]}" alt="${s.alt} 漫画文字版可在下方展开。"></div></div>
+ <div class="storycopy"><span class="kicker">${icon('book')} ${s.endings?'互动故事':'生活漫画'} · ${story+1} / ${stories.length}</span><h1>${s.title}</h1><p>${s.summary}</p>
  <details><summary>阅读文字版</summary>${s.text.map(p=>`<p>${p}</p>`).join('')}</details>
- ${s.endings?`<div class="choose"><h2>如果是你，怎么回妈妈？</h2>
+ ${s.endings?`<div class="choose"><h2>${s.prompt}</h2><p class="choice-hint">可以不选。这里的选择不影响自检。</p>
  ${s.endings.map(([c],i)=>`<button data-choice="${i}" class="option" aria-pressed="${ending===i}">${c}</button>`).join('')}
  <div id="end" aria-live="polite">${ending>=0?`<p data-ending="${ending}">${s.endings[ending][1]}</p>`:''}</div></div>`:''}
- <div class="storyactions">${story<2?`<button class="btn primary" data-story="${story+1}">读下一篇</button>`:''}${el('resume',started?'回到自检':'看看最近的自己','btn outline')}</div></div></div></section>`;
+ <div class="storyactions">${story+1<stories.length?`<button class="btn primary" data-story="${story+1}">读下一篇</button>`:''}${el('resume',started?(requiresCheck()?'回到安全确认':completed&&!editing?'回到反馈':'回到自检'):'看看最近的自己','btn outline')}${story+1===stories.length?el('return-story','回到漫画列表','link'):''}</div></div></div></section>`;
 }
 
 const immediate=`<div class="important"><h2>如果你已受伤，或可能马上伤害自己</h2><p>请立即联系当地急救，或请人陪你去最近的急诊。先到有人在的地方，远离可能伤害自己的物品，尽量别独处。</p></div>`;
@@ -268,8 +271,20 @@ const actions={
  rethink:()=>{index=safetyIndex;show('quiz');},recheck:()=>{safetyStatus=null;show('safety');},
  danger:()=>{safetyStatus='urgent';show('urgent');},unsure:()=>actions.danger(),
  safe:()=>{safetyStatus='safe';finish();},
- 'return-story':()=>{show('home');library();main.querySelector('[data-story="'+story+'"]')?.focus({preventScroll:true});},
- zoom:()=>{expanded=!expanded;show('story');main.querySelector('.artpage').scrollIntoView({block:'start'});}
+ 'return-story':()=>{
+   show('home');
+   const card=main.querySelector('[data-story="'+story+'"]');
+   card.focus({preventScroll:true});
+   card.scrollIntoView({block:'center'});
+ },
+ zoom:()=>{
+   const transcriptOpen=main.querySelector('.storycopy details').open;
+   expanded=!expanded;
+   show('story',false);
+   main.querySelector('.storycopy details').open=transcriptOpen;
+   main.querySelector('[data-action="zoom"]').focus({preventScroll:true});
+   main.querySelector('.readtop').scrollIntoView({block:'start'});
+ }
 };
 document.addEventListener('click',e=>{
  if(e.target===overlay){closeModal();return;}

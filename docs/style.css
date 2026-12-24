@@ -52,14 +52,14 @@ nav{gap:clamp(24px,3.5vw,60px);position:absolute;left:50%;transform:translateX(-
 .switchbtn{width:39px;height:37px;color:#768072;border-radius:10px}
 .switchbtn[aria-pressed=true]{background:#e6eddf;color:#315740}
 .switchbtn .icon{width:21px;height:21px;stroke-width:1.8}
-.stories{display:grid;gap:clamp(16px,2.1vw,38px);grid-template-columns:repeat(3,minmax(0,1fr))}
+.stories{display:grid;gap:clamp(16px,2.1vw,38px);grid-template-columns:repeat(4,minmax(0,1fr))}
 .storyCard{width:100%;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:16px;text-align:left;border-radius:16px}
-.cover{display:block;width:100%;aspect-ratio:2;background-size:100% 302%;background-image:var(--stories);border-radius:16px;transition:box-shadow .2s,transform .2s}
-.cover0{background-position:50% 0}
-.cover1{background-position:50% 50%}
-.cover2{background-position:50% 100%}
+.cover{display:block;width:100%;aspect-ratio:2;background-size:100% 302%;border-radius:16px;transition:box-shadow .2s,transform .2s}
+.cover.individual{background-size:cover}
+.storyCard{scroll-margin-top:var(--head)}
+.choice-hint{color:var(--muted);font-size:.92rem}
 .cardbody{display:flex;flex-direction:column;justify-content:center;gap:7px}
-.storyname{font-size:clamp(1.28rem,1.6vw,1.8rem);font-weight:700}
+.storyname{text-wrap:balance;font-size:clamp(1.28rem,1.6vw,1.8rem);font-weight:700}
 .storyname em{display:inline-block;color:#4a6b4a;background:#ebefe1;font:500 .83rem var(--sans);margin-left:10px;letter-spacing:.02em;padding:.25em .6em;border-radius:6px;vertical-align:middle}
 .synopsis{color:var(--muted);font-size:1rem;line-height:1.7}
 .stories.list{grid-template-columns:1fr;gap:22px}
@@ -106,8 +106,10 @@ details p{margin-bottom:10px}
 .important h2{margin-top:0}
 blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;line-height:1.95}
 .support .steps{flex-wrap:wrap}
+.zoom-hint{display:none}
 .reader{padding-top:24px;padding-bottom:64px}
-.readtop{margin-bottom:21px}
+.readtop{margin-bottom:21px;scroll-margin-top:calc(var(--head) + 8px)}
+.artscroll{min-width:0;overflow:auto;overscroll-behavior-x:contain}
 .spread{display:grid;grid-template-columns:minmax(340px,1.12fr) 1fr;gap:6%;align-items:start}
 .artpage{display:flex;background:#fdf0dc;border-radius:10px;box-shadow:0 5px 32px #46341113;aspect-ratio:9/16;overflow:hidden;scroll-margin-top:calc(var(--head) + 12px)}
 .artpage img{display:block;width:100%;height:100%;min-height:0;min-width:0;object-fit:contain}
@@ -116,7 +118,7 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
 .choose .option{margin:10px 0}
 .storyactions{margin-top:24px;gap:14px;flex-wrap:wrap}
 .spread.bigger{display:block;max-width:990px;margin:0 auto}
-.spread.bigger .artpage{width:100%}
+.spread.bigger .artpage{width:max(100%,min(990px,78vw))}
 .modal{overflow:hidden}
 #overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:20;background:#1d2c2180;padding:18px}
 .popup{position:relative;width:min(100%,475px);padding:34px;overflow:auto;max-height:88svh}
@@ -129,6 +131,13 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .link:hover,.quiet:hover,.navitem:hover,summary:hover{color:#775417;text-decoration:underline;text-underline-offset:5px}
 }
 @media(min-width:1920px){.wrap{max-width:83vw}.intro{padding-block:6vw}.hero{min-height:41vw}}
+@media(max-width:1230px) and (min-width:761px){
+ .stories.grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:32px}
+}
+@media(min-width:1231px){
+ .grid .storyname{font-size:clamp(1.18rem,1.45vw,1.65rem)}
+ .grid .storyname em{margin-left:6px;font-size:.76rem}
+}
 @media(max-width:1100px){
  :root{--head:72px}.wrap{width:88%}
  .intro h1{font-size:clamp(3rem,5.45vw,3.7rem)}
@@ -176,7 +185,9 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .foot span{width:100%;text-align:center;margin-top:12px}
  .shelf{padding-bottom:40px}
  .reader{padding-top:12px}.readtop{margin-bottom:12px}
- .spread.bigger .artpage{width:100vw;max-width:none;margin-left:-5vw;border-radius:0}
+ .zoom-hint{display:block;font-size:.86rem;color:var(--muted);margin-bottom:10px}
+ .spread.bigger .artscroll{width:100%;border-radius:6px}
+ .spread.bigger .artpage{width:165%;border-radius:0}
 }
 @media(max-width:620px){
  .hero{min-height:0;display:block;background:#fff3df;padding-bottom:calc(63vw + 10px)}

@@ -367,18 +367,32 @@ function afterBack() {
   T02skip();
 }
 
+const comicTitles = ['今天是什么日子？','每天都在还的房贷','两件都很重要的事','你最近在期待什么？'];
+const comic = i => `[data-story="${i}"]`;
+const lastComic = comicTitles.length - 1;
+
+function comicPage(i) {
+  screen('story');
+  check(get('main h1').innerText === comicTitles[i], 'unexpected story ' + i);
+  const image = get('main img');
+  check(image.complete && image.naturalWidth > 0 && image.naturalHeight > 0,
+    'image unavailable for story ' + i);
+  check(image.alt.trim().length > 0, 'no image description for story ' + i);
+  return image;
+}
+
 // The runner blocks new requests after the load event.
 function T07() {
   T01();
   doAction('library');
-  ['韭菜特别嫩', '还房贷', '今晚回来吃饺子吗'].forEach((excerpt, index) => {
-    click(`[data-story="${index}"]`);
-    screen('story');
-    const image = get('main img');
-    check(image.complete && image.naturalWidth > 0, 'offline image unavailable');
+  const sources = new Set();
+  ['韭菜特别嫩', '还房贷', '今晚回来吃饺子吗', '它等的是谁'].forEach((excerpt, index) => {
+    click(comic(index));
+    sources.add(comicPage(index).src);
     click('main summary');
-    check(page.innerText.includes(excerpt), 'offline transcript unavailable');
+    check(get('main details[open]').innerText.includes(excerpt), 'offline transcript unavailable');
   });
+  check(sources.size === comicTitles.length, 'reused comic image');
   doAction('help');
   immediate('help');
 }
@@ -485,4 +499,154 @@ function T12() {
   doAction('skip');
   answers[7] = null;
   checkRest(false);
+}
+
+// Each layout must allow the whole sequence without revisiting the home screen.
+function readShelf(layout) {
+  click('main ' + action('library'));
+  doAction(layout);
+  screen('home');
+  check(all('.stories [data-story]').length === comicTitles.length, 'incomplete shelf');
+  const covers = new Set();
+  comicTitles.forEach((title,i) => {
+    check(get(comic(i)).innerText.includes(title), 'incorrect card ' + i);
+    const cover = get(comic(i) + ' .cover' + i);
+    const style = getComputedStyle(cover);
+    const img = cover.matches('img') ? cover : cover.querySelector('img');
+    check(img ? img.naturalWidth > 0 : style.backgroundImage !== 'none', 'missing cover ' + i);
+    covers.add(img ? img.src : style.backgroundImage + style.backgroundPosition);
+  });
+  check(covers.size === comicTitles.length, 'duplicate cover');
+  comicTitles.forEach((_,i) => {
+    click(comic(i));
+    comicPage(i);
+    if (i === 2) {
+      check(get('.choose h2').innerText.includes('妈妈'), 'wrong question for third story');
+      click('[data-choice="1"]');
+      get('[data-ending="1"]');
+    }
+  });
+  check(!page.querySelector('[data-story]'), 'next link after final story');
+  check(!page.querySelector('[data-ending]'), 'previous ending carried forward');
+  doAction('return-story');
+  screen('home');
+  check(get(action(layout)).getAttribute('aria-pressed') === 'true', 'forgot layout');
+  const card = get(comic(lastComic));
+  check(document.activeElement === card, 'focus did not return to final card');
+  const rect = card.getBoundingClientRect();
+  const centre = rect.top + rect.height / 2;
+  check(centre >= get('#top').getBoundingClientRect().bottom && centre < innerHeight,
+    'returned card outside viewport');
+}
+
+function T15grid() { readShelf('grid'); }
+function T15list() { readShelf('list'); }
+
+// On narrow screens the library lives inside the navigation menu.
+function visitLastComic(choice) {
+  if (all('#top ' + action('menu')).some(visible)) {
+    doAction('menu');
+    click('#overlay ' + action('library'));
+  } else click('#top ' + action('library'));
+  screen('home');
+  click(comic(lastComic));
+  comicPage(lastComic);
+  const prompt = get('.choose h2').innerText;
+  check(prompt.trim() && !prompt.includes('妈妈'), 'previous story prompt carried forward');
+  check(!page.querySelector('[data-ending]'), 'unexpected default response');
+  const options = ['有件小事','暂时想不到','今天不想聊'];
+  check(all('[data-choice]').length === options.length, 'fourth story option count');
+  options.forEach((label,i) => {
+    const button = get(`[data-choice="${i}"]`);
+    check(button.innerText.includes(label) && button.getAttribute('aria-pressed') === 'false',
+      'wrong initial choice ' + i);
+  });
+  let text;
+  if (choice !== null) {
+    click(`[data-choice="${choice}"]`);
+    text = get(`[data-ending="${choice}"]`).innerText.trim();
+    check(text.length && all('[data-ending]').length === 1, 'fourth story response');
+    if (choice === 1) check(text === '嗯。那就坐一会儿。', 'unexpected reply to unsure');
+  }
+  click('main ' + action('resume'));
+  return text;
+}
+
+function T16quiz() {
+  watchPrivacy();
+  quiz(normal.slice(0,7));
+  click(option(4));
+  visitLastComic(1);
+  question(7,4);
+  doAction('back');
+  question(6,normal[6]);
+  doAction('next');
+  visitLastComic(null);
+  question(7,4);
+}
+
+function T16result() {
+  watchPrivacy();
+  T01();
+  const before = page.textContent;
+  const outcomes = new Set();
+  for (const choice of [null, 0, 1, 2]) {
+    const text = visitLastComic(choice);
+    if (choice !== null) outcomes.add(text);
+    result(rest);
+    check(page.textContent === before, 'fourth story changed feedback');
+    review(normal);
+    doAction('done');
+  }
+  check(outcomes.size === 3, 'identical fourth story replies');
+}
+
+function T16safety() {
+  watchPrivacy();
+  const answers = normal.slice();
+  answers[13] = 3;
+  answers[14] = 2;
+  quiz(answers);
+  safety();
+  visitLastComic(1);
+  safety();
+  doAction('unsure');
+  immediate('urgent');
+  visitLastComic(null);
+  immediate('urgent');
+  check(!page.querySelector('.insight, .impact, .actionbox'), 'story bypassed urgent support');
+  doAction('recheck');
+  doAction('safe');
+  result(rest);
+  get('.supportnote');
+  impact(3);
+  review(answers);
+}
+
+function T17zoom() {
+  click(comic(lastComic));
+  const original = comicPage(lastComic);
+  check(original.naturalWidth * 16 === original.naturalHeight * 9, 'wrong fourth comic aspect ratio');
+  const width = original.getBoundingClientRect().width;
+  const frame = get('.artpage').getBoundingClientRect();
+  check(Math.abs(frame.width * 16 / 9 - frame.height) < 2, 'expected portrait 9:16 frame');
+  click('main summary');
+  click('[data-choice="1"]');
+  const reply = get('[data-ending="1"]').innerText;
+  doAction('zoom');
+  const expanded = comicPage(lastComic);
+  check(expanded.src === original.src && expanded.getBoundingClientRect().width > width, 'zoom failed');
+  check(get(action('zoom')).getAttribute('aria-pressed') === 'true', 'missing zoom state');
+  if (innerWidth < 760) {
+    const scroller = get('.artscroll');
+    check(['scroll','auto'].includes(getComputedStyle(scroller).overflowX), 'cannot pan enlarged image');
+    scroller.scrollLeft = scroller.scrollWidth;
+    check(scroller.scrollLeft > 0 && scrollX === 0, 'pan should only move the image');
+  }
+  doAction('zoom');
+  check(Math.abs(comicPage(lastComic).getBoundingClientRect().width - width) < 1, 'zoom not restored');
+  check(get('main details[open]').innerText.includes('它等的是谁'), 'transcript collapsed');
+  check(get('[data-ending="1"]').innerText === reply, 'reply lost on zoom');
+  doAction('return-story');
+  empty();
 }

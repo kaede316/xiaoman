@@ -58,8 +58,8 @@ static NSString *origin;
         fprintf(stderr, "FAIL %s: load timed out\n", name.UTF8String);
         return NO;
     }
-    self.offline = [name isEqualToString:@"T07"];
-    self.watchRequests = [name hasPrefix:@"T06"];
+    self.offline = [name isEqualToString:@"T07"] || [name hasPrefix:@"T17"];
+    self.watchRequests = [name hasPrefix:@"T06"] || [name hasPrefix:@"T16"];
     [self.view.windowScriptObject setValue:self forKey:@"driver"];
     NSString *source = [NSString stringWithFormat:@"(() => { try {\n%@\n%@(); return 'OK'; } "
         "catch(e) { return String(e) + ' line ' + e.line; } })()", script, name];
@@ -112,7 +112,8 @@ int main(int argc, char **argv) {
             for (NSString *name in @[@"T01", @"T01topic", @"T02skip", @"T02unsure", @"T03",
                                      @"T03back", @"T04", @"T04edit", @"T04rethink", @"T05", @"T05direct",
                                      @"T06", @"T06active", @"T07", @"T08", @"T09",
-                                     @"T11impact", @"T11safety", @"T12"]) {
+                                     @"T11impact", @"T11safety", @"T12",
+                                     @"T15grid", @"T15list", @"T16quiz", @"T16result", @"T16safety", @"T17zoom"]) {
                 @autoreleasepool {
                     BOOL ok = [[Browser new] run:name width:width.intValue script:script];
                     printf("%4dpx  %-10s %s\n", width.intValue, name.UTF8String, ok ? "PASS" : "FAIL");
