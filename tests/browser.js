@@ -895,3 +895,111 @@ function T23double() {
   doAction('back');
   question(1, 3);
 }
+
+// All resources must work locally, without initiating any contact or recording answers.
+function checkResources(view) {
+  immediate(view);
+  const panel = get('details.emergency-list');
+  if (view === 'urgent') check(panel.open, 'urgent numbers hidden');
+  if (!panel.open) click('details.emergency-list summary');
+  check(panel.open, 'cannot display emergency numbers');
+  const text = panel.innerText.replace(/\s/g, '');
+  for (const [area, number] of [['中国大陆','120'], ['香港','999'], ['澳门','999'], ['台湾','119'], ['日本','119']]) {
+    const suffix = text.split(area)[1];
+    check(suffix && suffix.match(/\d+/)?.[0] === number, 'incorrect number for ' + area);
+  }
+  check(text.includes('其他地区') && text.includes('2026-12-26'), 'missing fallback or verification date');
+  check(!document.querySelector('a[href^="tel:"], a[href^="sms:"]'), 'unexpected contact link');
+  screen(view);
+}
+
+function T24resources() {
+  watchPrivacy();
+  doAction('help');
+  checkResources('help');
+  click('details.emergency-list summary');
+  check(!get('details.emergency-list').open, 'cannot close emergency numbers');
+  doAction('return-help');
+  empty();
+}
+
+function showSupportCard(view, kind) {
+  const before = page.textContent;
+  doAction('show-' + kind);
+  const dialog = get('#overlay.show-card [role="dialog"]');
+  check(dialog.getAttribute('aria-modal') === 'true' && page.inert, 'card does not isolate page');
+  check(dialog.scrollWidth <= dialog.clientWidth, 'card overflows horizontally');
+  const text = dialog.innerText.trim();
+  check(text.includes(kind === 'company' ? '陪' : '急救'), 'wrong message for ' + kind);
+  check(!dialog.querySelector('a, input, textarea, [data-evidence], [data-option], .insight') &&
+    !/这两周的你|几乎每天|过去两周|说不清|一半以上的日子|\d{3}/.test(text), 'private data or contact in card');
+  click('#overlay ' + action('cancel'));
+  check(getComputedStyle(document.getElementById('overlay')).display === 'none' && !page.inert,
+    'card did not close');
+  screen(view);
+  check(page.textContent === before, 'card changed underlying content');
+  return text;
+}
+
+function T25show() {
+  watchPrivacy();
+  doAction('help');
+  const company = showSupportCard('help', 'company');
+  const urgent = showSupportCard('help', 'urgent');
+  check(company !== urgent, 'support messages must be distinct');
+  doAction('return-help');
+  quiz(normal.slice(0, 3));
+  doAction('help');
+  check(showSupportCard('help', 'company') === company &&
+    showSupportCard('help', 'urgent') === urgent, 'answers changed card contents');
+  doAction('return-help');
+  question(3);
+  doAction('back');
+  question(2, normal[2]);
+}
+
+function T26urgent() {
+  watchPrivacy();
+  quiz(unsure);
+  safety();
+  checkResources('safety');
+  const text = showSupportCard('safety', 'urgent');
+  safety();
+  doAction('unsure');
+  checkResources('urgent');
+  check(showSupportCard('urgent', 'urgent') === text, 'different card after safety check');
+  resumeFromHome();
+  immediate('urgent');
+  doAction('recheck');
+  safety();
+  doAction('safe');
+  noConclusion();
+  get('.supportnote');
+  review(unsure);
+}
+
+function T27return() {
+  watchPrivacy();
+  click(comic(lastComic));
+  comicPage(lastComic);
+  click('main summary');
+  click('[data-choice="1"]');
+  const reply = get('[data-ending="1"]').innerText;
+  doAction('help');
+  immediate('help');
+  doAction('return-help');
+  comicPage(lastComic);
+  check(get('.storycopy details').open && get('[data-ending="1"]').innerText === reply,
+    'lost transcript or reply after returning from help');
+  doAction('return-story');
+  T01();
+  const advice = selectMode('alone');
+  const evidence = observationPairs();
+  doAction('help');
+  immediate('help');
+  doAction('return-help');
+  check(get('.insight details').open && activeMode('alone') === advice,
+    'lost evidence or action after returning from help');
+  sameObservations(evidence, 'changed evidence on return');
+  review(normal);
+}

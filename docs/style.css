@@ -162,11 +162,16 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
 }
 @media(max-width:760px){
  :root{--head:64px}
+ #app :is(button,summary,a,select,.artscroll),#bottom button{scroll-margin-top:calc(var(--head) + 10px)}
  nav{display:none}.brand{font-size:1.65rem}.brandmark{width:1.27em}
- .menu{display:flex;flex-direction:column;gap:6px;min-width:42px;min-height:42px}
+ .brand,.link,.quiet,summary{min-height:44px}
+ .menu,.switchbtn,.x{width:44px;height:44px;flex:none}
+ .menu{display:flex;flex-direction:column;gap:6px}
  .menu span{background:var(--deep);width:21px;height:1.8px;border-radius:5px}
  .topaux{gap:9px;margin-right:-7px}
- .helpbtn{min-height:37px;font-size:.89rem;padding-inline:14px}
+ .helpbtn{min-height:44px;font-size:.89rem;padding-inline:14px}
+ .quizpaper .skip{min-width:44px}
+ .popup h2{margin-right:46px}
  .intro h1{font-size:2.82rem}
  .intro .lead{letter-spacing:0}
  .hero:before{background-image:linear-gradient(90deg,#fff1dcfa,#fff1dcdf 40%,transparent 68%),var(--meadow);background-position:69% center}
@@ -198,6 +203,7 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .lead{font-size:1rem;margin:15px 0 21px;line-height:1.82}
  .meta{font-size:.84rem;margin-top:15px;gap:6px}
  .cta,.meta{justify-content:center}
+ .cta{flex-wrap:wrap}
  .cta .btn{min-height:48px;padding:.68em 1.18em}
  .shelf{padding-top:28px}.shelftop{margin-bottom:18px}.shelftop h2{font-size:1.48rem}
  .cover{border-radius:13px}.storyname{font-size:1.32rem}
@@ -215,8 +221,12 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .footnote{margin-top:19px}
  .resultsteps{flex-wrap:wrap}
  .actionbox,.important,.supportnote,#end p{padding:16px}
+ .reader{width:calc(100% - 20px)}
+ .readtop,.storycopy,.zoom-hint{padding-inline:8px}
  .artpage{border-radius:5px}
  .storyactions{gap:10px}
+ .storyactions .btn{flex:1 0 auto}
+ .storyactions .link{width:100%}
  .popup{padding:26px 20px}
 }
 @media(max-width:370px){
@@ -224,7 +234,6 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .cta{gap:8px}
  .meta{font-size:.82rem}
  .steps,.steps>div{gap:6px}
- .multiple{grid-template-columns:1fr}
  .steps .btn{padding-inline:.95em}
  .resultsteps .btn{width:100%}
  .paper{padding-inline:15px}
@@ -250,7 +259,9 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
 @media(max-width:460px){
   .steps .skip{padding:0 3px}
   .quizpaper .option{font-size:1rem;gap:10px}
-  .quizpaper .multiple .option{font-size:.96rem;gap:7px}
+  /* 每列放下五个汉字、选择圈和内边距。字号放大后按需改为一列。 */
+  .quizpaper .multiple{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(40%,5rem + 39px)),1fr));gap:8px}
+  .quizpaper .multiple .option{padding-inline:6px;gap:6px}
   .quizpaper .steps .btn{padding-inline:1em}
   .progress{gap:4px}
   .progress span{padding-left:3px}
@@ -261,6 +272,17 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
   .quizpaper .steps .btn{padding-inline:.8em}
   .days{font-size:.82rem}
   .quizpaper .steps{flex-wrap:wrap}
+}
+@media(max-width:620px) and (max-height:700px){
+  :root{--head:56px}
+  .journey{padding-top:8px}
+  .quizpaper{padding-block:10px 16px}
+  .quizpaper h1{margin:9px 0 6px;font-size:1.3rem;line-height:1.45}
+  .quizpaper .hint{line-height:1.55}
+  .quizpaper .progress{margin-top:2px}
+  .quizpaper .options{margin:12px 0;row-gap:6px}
+  .quizpaper .option{min-height:46px;padding-block:9px}
+  .quizpaper .steps,.quizpaper .footnote{margin-top:10px}
 }
 
 /* 每次只显示一条做法。较窄的屏幕下让四个按钮分成两行。 */
@@ -283,4 +305,32 @@ blockquote{border-left:3px solid #c79741;padding:4px 0 4px 17px;margin:18px 0;li
  .resultpaper .actionbox{padding:16px}
  .actionbox b{font-size:.96rem}
  .resultpaper .steps{row-gap:12px}
+}
+
+/* 求助信息保存在网页内。给身边人看的卡片完全遮住原页面。 */
+.support .show-message{min-height:46px;font-size:1rem;padding:.65em 1.1em;max-width:100%}
+.support .important .show-message{margin-top:14px;background:#fffaf0;border-color:#a87838;color:#704519}
+.support .important .show-message:hover{background:#fffefb}
+.support blockquote{margin-bottom:12px}
+.emergency-list{border-top:1px solid #dfc79e;margin-top:17px;padding-top:4px}
+.emergency-list summary{color:#6d441a;font-weight:600;min-height:44px}
+.emergency-list dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));column-gap:20px;margin:0 0 12px}
+.emergency-list dl div{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #ead6b4;padding:6px 0}
+.emergency-list dd{font-size:1.2rem;font-weight:700;letter-spacing:.04em;margin:0;font-variant-numeric:tabular-nums}
+.emergency-list p{line-height:1.65;font-size:.94rem}
+.emergency-list .verified{margin:8px 0 0;font-size:.86rem;color:#685638}
+#overlay.show-card{background:#fffdf6;padding:0;display:block;overflow:auto;overscroll-behavior:contain}
+.message-sheet{width:min(100%,720px);margin:auto;min-height:100%;display:flex;flex-direction:column;padding:0 clamp(22px,6vw,54px)}
+.card-bar{display:flex;justify-content:space-between;align-items:center;color:var(--green);position:sticky;top:0;background:#fffdf6;padding:12px 0 8px;border-bottom:1px solid var(--line)}
+.card-bar .icon{width:2rem;height:2rem}
+.card-bar button{min-height:44px}
+.card-copy{margin:auto 0;padding:32px 0 max(64px,10vh)}
+.card-copy h2{font-size:clamp(1.7rem,5.5vw,2.7rem);letter-spacing:.015em;text-wrap:balance}
+.card-copy p{font-size:clamp(1.42rem,4.6vw,2.15rem);line-height:1.65;margin-top:1em}
+@media(max-width:460px){
+ .support .show-message{width:100%}
+ .support .important h2{font-size:1.18rem}
+ .support .toolrow{flex-wrap:wrap}
+ .support .steps .btn{width:100%}
+ .support .important p{line-height:1.65}
 }

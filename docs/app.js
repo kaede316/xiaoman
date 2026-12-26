@@ -191,22 +191,52 @@ function reader(){
  <div class="storyactions">${story+1<stories.length?`<button class="btn primary" data-story="${story+1}">读下一篇</button>`:''}${el('resume',started?(requiresCheck()?'回到安全确认':completed&&!editing?'回到反馈':'回到自检'):'看看最近的自己','btn outline')}${story+1===stories.length?el('return-story','回到漫画列表','link'):''}</div></div></div></section>`;
 }
 
-const immediate=`<div class="important"><h2>如果你已受伤，或可能马上伤害自己</h2><p>请立即联系当地急救，或请人陪你去最近的急诊。先到有人在的地方，远离可能伤害自己的物品，尽量别独处。</p></div>`;
+// 仅列通用急救号码。来源、适用范围和核对时间见 PLAN.md，网页不请求定位。
+const emergencyNumbers=[
+ ['中国大陆','120'],['香港','999'],['澳门','999'],['台湾','119'],['日本','119']
+];
+function emergencyList(open=false){
+ return `<details class="emergency-list"${open?' open':''}>
+   <summary>按所在地查急救号码</summary>
+   <dl>${emergencyNumbers.map(([region,number])=>`<div><dt>${region}</dt><dd>${number}</dd></div>`).join('')}</dl>
+   <p>其他地区请拨当地急救电话，或请身边的人帮忙叫救护车。</p>
+   <p class="verified">资料核对于 <time datetime="2026-12-26">2026-12-26</time>。请自行拨打，网页不会代拨。</p>
+ </details>`;
+}
+const cardTexts={
+ 'show-company':['能陪我一会儿吗？','今天有点难熬。我还没想好怎么说，你能先陪我坐一会儿吗？'],
+ 'show-urgent':['请帮我叫救护车','我现在需要急救。请帮我拨打当地急救电话，陪我等到救援人员到达。']
+};
+function showCardButton(key){
+ return el(key,icon('talk')+(key==='show-urgent'?'出示急救求助卡':'出示陪伴卡'),'btn outline show-message','aria-haspopup="dialog"');
+}
+function immediate(open=false){
+ return `<div class="important">
+   ${open?'':'<h2>如果已受伤，或可能马上伤害自己</h2>'}
+   <p>请立即联系当地急救，或请人陪你去最近的急诊。远离可能伤害自己的物品，尽量待在有人陪你的地方。</p>
+   ${showCardButton('show-urgent')}
+   ${emergencyList(open)}
+ </div>`;
+}
 const notLive='<p class="footnote">这里没有人实时查看你的回答，网页不会联系他人或代为呼救。</p>';
 function assistance(v){
  const tag=`<div class="kicker">${icon('heart')} 寻求帮助</div>`;
  if(v==='safety')return frame(`${tag}<h1>先确认一下，你现在安全吗？</h1>
- <p>你现在有可能马上伤害自己，或已经做了伤害自己的事吗？</p>
- ${immediate}<div class="options">${el('danger','有可能，或已经受伤','option')}${el('unsure','不确定自己是否安全','option')}${el('safe','我目前安全，想继续','option')}</div>${notLive}
+ <p>你现在有可能马上伤害自己，或已经做了伤害自己的事吗？如果有，请立即联系当地急救。</p>
+ <div class="options">${el('danger','有可能，或已经受伤','option')}${el('unsure','不确定自己是否安全','option')}${el('safe','我目前安全，想继续','option')}</div>
+ ${immediate()}${notLive}
  <div class="steps">${el('rethink','返回修改')}${el('clear','退出并清除','quiet')}</div>`,'support');
  if(v==='urgent')return frame(`${tag}<h1>请现在就联系当地急救</h1>
- <p>如果已经受伤或服用了过量药物，不要等待症状出现。请立即呼叫急救，或让人陪你去最近的急诊。</p>
- <div class="important"><h2>先让一个人陪着你</h2><p>远离可能伤害自己的物品，走到有人在的地方。可以把下面这段话给身边的人看。</p></div>
- <blockquote>我现在担心自己会伤害自己，请陪在我身边，帮我联系急救或去急诊。</blockquote>${notLive}
+ <p>如果已经受伤或服用了过量药物，不要等待症状出现。</p>
+ ${immediate(true)}${notLive}
  <div class="steps">${el('recheck','重新确认当前情况')}${el('clear','退出并清除','quiet')}</div>`,'support');
- return frame(`${tag}<h1>现在可以找谁帮忙？</h1>${immediate}
- <h2>想让一个人陪一会儿</h2><p>可以联系信得过的朋友、家人或同事，告诉对方你需要什么。如果开口很难，可以把这句话发给对方。</p>
- <blockquote>我今天有点难熬。你方便过来陪我坐一会儿，或者和我通个电话吗？</blockquote>
+ return frame(`<div class="toolrow">${tag}${el('return-help','返回','link')}</div>
+ <h1>现在可以找谁帮忙？</h1>
+ <p class="hint">如果一时说不出口，可以把大字卡给身边的人看。卡片不会显示你的回答。</p>
+ ${immediate()}
+ <h2>想让一个人陪一会儿</h2>
+ <blockquote>${cardTexts['show-company'][1]}</blockquote>
+ ${showCardButton('show-company')}
  <h2>想找专业的人聊聊</h2><p>可以预约当地医院的精神心理科、身心科或全科医生。如果最近有过不想醒来或伤害自己的念头，即使眼下安全，也请尽快找专业人员聊聊。</p>${notLive}
  <div class="steps">${el('return-help','返回刚才的页面','btn primary')}${started?el('clear','退出并清除','quiet'):''}</div>`,'support');
 }
@@ -284,19 +314,27 @@ function library(){
 }
 function closeModal(){
  overlay.hidden=true;overlay.innerHTML='';document.body.classList.remove('modal');
+ overlay.classList.remove('show-card');
  [main,topbar,footer].forEach(n=>n.inert=false);
  if(modalFocus?.isConnected)modalFocus.focus({preventScroll:true});
 }
-function modal(which){
- modalFocus=document.activeElement;
+function modal(which,trigger){
+ modalFocus=trigger?.isConnected?trigger:document.activeElement;
+ const card=Object.hasOwn(cardTexts,which);
  const texts={
   clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
   menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
   about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。这 15 个自编问题仅供生活回顾，尚未经过专业审阅。建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
   privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>通过 GitHub Pages 访问时，GitHub 会出于安全目的记录访客的 IP 地址。你的答题选项不会随请求发送。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
  };
- const [t,b]=texts[which];
- overlay.innerHTML=`<div class="popup" role="dialog" aria-modal="true" aria-labelledby="dialogHead">${el('cancel',icon('close'),'x','aria-label="关闭"')}<h2 id="dialogHead">${t}</h2>${b}</div>`;
+ const [t,b]=card?cardTexts[which]:texts[which];
+ overlay.classList.toggle('show-card',card);
+ overlay.innerHTML=card
+   ? `<section class="message-sheet" role="dialog" aria-modal="true" aria-labelledby="dialogHead" aria-describedby="cardBody">
+       <div class="card-bar">${icon('sprout')}${el('cancel','收起卡片','link')}</div>
+       <div class="card-copy"><h2 id="dialogHead">${t}</h2><p id="cardBody">${b}</p></div>
+     </section>`
+   : `<div class="popup" role="dialog" aria-modal="true" aria-labelledby="dialogHead">${el('cancel',icon('close'),'x','aria-label="关闭"')}<h2 id="dialogHead">${t}</h2>${b}</div>`;
  overlay.hidden=false;document.body.classList.add('modal');[main,topbar,footer].forEach(n=>n.inert=true);overlay.querySelector('button').focus();
 }
 document.addEventListener('keydown',ev=>{
@@ -310,7 +348,24 @@ document.addEventListener('keydown',ev=>{
 });
 function help(){
  if(view==='help'||view==='urgent'){window.scrollTo(0,0);return;}
- helpReturn={view,y:window.scrollY};show('help');
+ helpReturn={
+   view, y:window.scrollY,
+   open:Array.from(main.querySelectorAll('details'),d=>d.open),
+   pan:main.querySelector('.artscroll')?.scrollLeft || 0,
+   focus:Array.from(document.querySelectorAll('[data-action="help"]')).indexOf(document.activeElement)
+ };
+ show('help');
+}
+function returnFromHelp(){
+ const prev=helpReturn;
+ helpReturn=null;
+ if(!prev){show('home');return;}
+ show(prev.view);
+ main.querySelectorAll('details').forEach((d,i)=>d.open=prev.open[i]);
+ const artScroll=main.querySelector('.artscroll');
+ if(artScroll)artScroll.scrollLeft=prev.pan;
+ document.querySelectorAll('[data-action="help"]')[prev.focus]?.focus({preventScroll:true});
+ window.scrollTo(0,prev.y);
 }
 function setLayout(type){
  layout=type;
@@ -323,7 +378,7 @@ const actions={
  home:()=>show('home'), cancel:()=>{}, next:()=>advance(),skip:()=>advance(true),
  back:previous,
  review:()=>show('review'),done:finish,
- 'return-help':()=>{const prev=helpReturn||{view:'home',y:0};show(prev.view);window.scrollTo(0,prev.y);},
+ 'return-help':returnFromHelp,
  'confirm-clear':()=>{reset();show('home');},
  rethink:()=>{index=safetyIndex;show('quiz');},recheck:()=>{safetyStatus=null;show('safety');},
  danger:()=>{safetyStatus='urgent';show('urgent');},unsure:()=>actions.danger(),
@@ -357,12 +412,16 @@ function repeatedAnswerTap(e, isAnswer){
  return false;
 }
 document.addEventListener('click',e=>{
- if(e.target===overlay){closeModal();return;}
+ if(e.target===overlay){if(!overlay.classList.contains('show-card'))closeModal();return;}
  const b=e.target.closest('button');if(!b||b.disabled)return;
  const d=b.dataset;
  if(repeatedAnswerTap(e,d.option!==undefined && !editing))return;
  if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
- if(d.action){if(['clear','privacy','about','menu'].includes(d.action))modal(d.action);else actions[d.action]?.();return;}
+ if(d.action){
+  if(['clear','privacy','about','menu'].includes(d.action) || Object.hasOwn(cardTexts,d.action))modal(d.action,b);
+  else actions[d.action]?.();
+  return;
+ }
  if(d.mode!==undefined){selectAction(b);return;}
  if(d.option!==undefined){
   choose(Number(d.option));
