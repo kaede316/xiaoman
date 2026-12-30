@@ -7,6 +7,7 @@ import argparse
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import re
+import shutil
 import sys
 import threading
 
@@ -160,7 +161,7 @@ def main():
     failures = 0
     with sync_playwright() as engine, ThreadingHTTPServer(("127.0.0.1", 0), LocalSite) as server:
         origin = f"http://127.0.0.1:{server.server_port}/"
-        browser = engine.chromium.launch()
+        browser = engine.chromium.launch(executable_path=shutil.which("google-chrome"))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             for width, height in VIEWPORTS:

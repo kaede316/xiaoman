@@ -7,7 +7,11 @@ permissions:
   contents: read
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [site, offline]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -21,9 +25,12 @@ jobs:
       - name: Prepare local browser
         run: |
           python3 -m pip install playwright==1.53.0
-          python3 -m playwright install chromium --only-shell
+          if ! command -v google-chrome >/dev/null; then
+            python3 -m playwright install chromium --only-shell
+          fi
       - name: Check website
+        if: matrix.version == 'site'
         run: python3 tests/chromium.py
       - name: Check offline copy
-        if: success() || failure()
+        if: matrix.version == 'offline'
         run: python3 tests/chromium.py --standalone build/xiaoman.html
