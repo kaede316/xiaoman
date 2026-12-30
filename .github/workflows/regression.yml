@@ -11,10 +11,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [site, offline]
+        include:
+          - version: site
+          - version: offline
+            width: 320
+          - version: offline
+            width: 390
+          - version: offline
+            width: 1440
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Check rules and export
@@ -28,9 +35,27 @@ jobs:
           if ! command -v google-chrome >/dev/null; then
             python3 -m playwright install chromium --only-shell
           fi
+      - name: Check responsive layouts
+        if: matrix.version == 'site'
+        run: python3 tests/layout.py
+      - uses: actions/upload-artifact@v4
+        if: matrix.version == 'site' && github.ref == 'refs/heads/release-v1'
+        with:
+          name: layout
+          path: build/layout/*.jpg
+          retention-days: 1
       - name: Check website
         if: matrix.version == 'site'
         run: python3 tests/chromium.py
       - name: Check offline copy
         if: matrix.version == 'offline'
-        run: python3 tests/chromium.py --standalone build/xiaoman.html
+        run: python3 tests/chromium.py --standalone build/xiaoman.html --width ${{ matrix.width }}
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 tests/pages.py

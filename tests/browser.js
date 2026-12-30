@@ -894,8 +894,8 @@ function T23double() {
   watchPrivacy();
   click('main ' + action('start'));
   const rect = get(option(0)).getBoundingClientRect();
-  function press(detail) {
-    get(option(0)).dispatchEvent(new MouseEvent('click', {
+  function press(detail,selector=option(0)) {
+    get(selector).dispatchEvent(new MouseEvent('click', {
       bubbles:true, cancelable:true, detail,
       clientX:Math.round(rect.left + rect.width / 2),
       clientY:Math.round(rect.top + rect.height / 2)
@@ -910,6 +910,16 @@ function T23double() {
   question(2);
   doAction('back');
   question(1, 3);
+  doAction('clear');
+  doAction('confirm-clear');
+  quiz(normal);
+  review(normal);
+  click(edit(14));
+  press(1,option(2));
+  press(2,action('safe'));
+  safety();
+  doAction('safe');
+  result(rest);
 }
 
 // All resources must work locally, without initiating any contact or recording answers.
@@ -1117,4 +1127,12 @@ function T31guard(){
   quiz(skipped);
   noConclusion();
   check(!page.querySelector('.directions,.story-route'),'invented context');
+  doAction('clear');
+  doAction('confirm-clear');
+  const split=skipped.slice();split[0]=3;split[1]=0;
+  quiz(split);
+  click('[data-direction="why"]');
+  check(get('#reply').innerText.includes('日常') && !get('#reply').innerText.includes('以前喜欢'),
+    'Q02 attributed to Q01');
+  check(get('.story-route').innerText.includes('今天在店里吃'),'expected everyday story');
 }

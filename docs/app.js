@@ -33,7 +33,7 @@ let helpReturn=null, modalFocus, draft=null, lastAnswerTap=null;
 // 反馈偏好与原答分开。只在确认修改、主动清除或离开页面时重置。
 let actionMode, alternateTopic, direction, quietReturn, readingReturn, still=false;
 function savePlace(){
- return {view,y:scrollY,details:[...main.querySelectorAll('details')].map(t=>t.open),
+ return {view,y:scrollY,pan:main.querySelector('.artscroll')?.scrollLeft || 0,details:[...main.querySelectorAll('details')].map(t=>t.open),
    focus:[...document.querySelectorAll('button')].indexOf(document.activeElement)};
 }
 function restorePlace(place){
@@ -41,6 +41,8 @@ function restorePlace(place){
  show(place.view);
  main.querySelectorAll('details').forEach((el,i)=>el.open=!!place.details[i]);
  document.querySelectorAll('button')[place.focus]?.focus({preventScroll:true});
+ const artScroll=main.querySelector('.artscroll');
+ if(artScroll)artScroll.scrollLeft=place.pan;
  scrollTo(0,place.y);
 }
 function openQuiet(){
@@ -370,7 +372,7 @@ function modal(which,trigger){
  const card=Object.hasOwn(cardTexts,which);
  const texts={
   clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
-  menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('quiet','去窗边坐坐','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
+  menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+(['safety','urgent','help'].includes(view)?'':el('quiet','去窗边坐坐','option'))+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
   about:['关于小满',`<p>小满 v1.0 · 这里有 15 个关于近况的问题、六个生活主题和 ${stories.length} 篇漫画。也可以什么都不做，在窗边坐一会儿。</p><p>小满面向成年读者。这 15 个自编问题仅供生活回顾，尚未经过专业审阅。建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>`+el('privacy','了解隐私说明','link underline')],
   privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>通过 GitHub Pages 访问时，GitHub 会出于安全目的记录访客的 IP 地址。你的答题选项不会随请求发送。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
  };
@@ -395,24 +397,13 @@ document.addEventListener('keydown',ev=>{
 });
 function help(){
  if(view==='help'||view==='urgent'){window.scrollTo(0,0);return;}
- helpReturn={
-   view, y:window.scrollY,
-   open:Array.from(main.querySelectorAll('details'),d=>d.open),
-   pan:main.querySelector('.artscroll')?.scrollLeft || 0,
-   focus:Array.from(document.querySelectorAll('[data-action="help"]')).indexOf(document.activeElement)
- };
+ helpReturn=savePlace();
  show('help');
 }
 function returnFromHelp(){
  const prev=helpReturn;
  helpReturn=null;
- if(!prev){show('home');return;}
- show(prev.view);
- main.querySelectorAll('details').forEach((d,i)=>d.open=prev.open[i]);
- const artScroll=main.querySelector('.artscroll');
- if(artScroll)artScroll.scrollLeft=prev.pan;
- document.querySelectorAll('[data-action="help"]')[prev.focus]?.focus({preventScroll:true});
- window.scrollTo(0,prev.y);
+ restorePlace(prev);
 }
 function setLayout(type){
  layout=type;
@@ -423,7 +414,7 @@ const actions={
  quiet:openQuiet,'back-quiet':closeQuiet,
  'swap-topic':swapTopic,
  start:resume, resume:()=>{
-   if(view==='story' && readingReturn?.view==='result'){
+   if(view==='story' && readingReturn?.view==='result' && !requiresCheck() && completed && !editing){
      const back=readingReturn;readingReturn=null;restorePlace(back);
    }else resume();
  }, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
@@ -469,7 +460,9 @@ document.addEventListener('click',e=>{
  if(e.target===overlay){if(!overlay.classList.contains('show-card'))closeModal();return;}
  const b=e.target.closest('button');if(!b||b.disabled)return;
  const d=b.dataset;
- if(repeatedAnswerTap(e,d.option!==undefined && !editing))return;
+ // 回改最后一题时也可能立刻换页，第二次点击不能误触安全确认。
+ const leavesQuestion=d.option!==undefined && (!editing || (index===safetyIndex && needsSupport(Number(d.option))));
+ if(repeatedAnswerTap(e,leavesQuestion))return;
  if(!overlay.hidden){if(!overlay.contains(b))return;closeModal();}
  if(d.action){
   if(['clear','privacy','about','menu'].includes(d.action) || Object.hasOwn(cardTexts,d.action))modal(d.action,b);

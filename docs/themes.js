@@ -51,7 +51,11 @@ const perspectives = {
          '有些事情今天确实得做。可以只给今晚定一个收工的地方，比如衣服晾好就停，先不叠昨天的。','rest-0'],
   hope:['有些日子，日历上写满的都是得做的事。真要回答「你在盼什么」，一时想不到也很自然。',
         '忙到腾不出空，或一时想不到喜欢什么，都可以先留白。今天不用给自己安排一件值得期待的事。','bus'],
-  joy:['以前喜欢的东西，最近再碰到却没什么感觉。生活里发生了什么变化、这份感受从何时开始，光靠这几题还说不清。',
+  smallJoy:['忙着赶路时，路边的小店开了又关，有时都没注意到。日常里少了些开心的时刻，光靠这道题还说不清缘由。',
+            '如果每天能停下来的时间很少，先让一件小事舒服一点就够了。比如坐下吃一顿热饭，不要求自己一定要开心。','rest-4'],
+  enjoyNow:['盼着做一件事，和动手以后觉得有趣，可能出现在不同的时候。你提到有时做起来还能感到乐趣，这一点也值得留意。',
+            '眼下抽不出时间，先记得还有这件事就好。什么时候再做，由你决定。','money-4'],
+  joy:['以前喜欢的东西，最近再碰到也很少觉得有趣。生活里发生了什么变化、这份感受从何时开始，光靠这几题还说不清。',
        '如果连试一次都很费劲，可以先放下。若这种变化持续或让你困扰，值得把这句话原样告诉信任的人或专业人员。','rest-1'],
   connection:['每天都在说话，和有机会说完自己的心事，有时相隔很远。你想说的那一段，可能还没找到合适的时机。',
               '如果身边暂时找不到合适的人，今天不必勉强开口。也可以先想好一句「这件事我只想说给你听」。','friends-1'],
@@ -65,10 +69,16 @@ const perspectives = {
 function perspective(row){
   const groups={
     moneyRest:'money',workAndMoney:'money',bills:'money',restGuilt:'guilt',guilt:'guilt',
-    littleJoy:'joy',interest:'joy',smallJoy:'joy',
+    littleJoy:'joy',interest:'joy',smallJoy:'smallJoy',enjoyNow:'enjoyNow',
     enjoy:'resource',future:'resource',pause:'resource',resource:'resource',choice:'resource'
   };
   const [why,limit,storyId]=perspectives[groups[row.key] || row.topic] || perspectives.other;
-  const id=stories.findIndex(s=>s.id===storyId);
+  const related={
+    pressure:'work-1',workAndMoney:'decision',busy:'learn-2',wantTime:'learn-2',ownTime:'rest-4',
+    expectation:'bus',lonelyTogether:'friends-1',fewListeners:'friends-3',ear:'family-2',
+    unwind:'rest-3',stillTense:'work-1',requests:'friends-2',resource:'friends-4',
+    enjoy:'dumplings',future:'friends-0',choice:'learn-1',pause:'rest-2',other:'learn-0'
+  };
+  const id=stories.findIndex(s=>s.id===(related[row.key] || storyId));
   return {why,limit,id};
 }

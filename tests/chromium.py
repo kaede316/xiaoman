@@ -149,7 +149,10 @@ def run_case(browser, origin, assets, source, name, width, height):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--standalone", type=Path, help="Serve only the offline HTML file")
-    standalone = cli.parse_args().standalone
+    cli.add_argument("--width", type=int, choices=[w for w,h in VIEWPORTS])
+    args = cli.parse_args()
+    standalone = args.standalone
+    viewports = [(w,h) for w,h in VIEWPORTS if args.width in (None,w)]
     if standalone and not standalone.is_file():
         cli.error("Missing standalone file")
     LocalSite.standalone = standalone
@@ -164,7 +167,7 @@ def main():
         browser = engine.chromium.launch(executable_path=shutil.which("google-chrome"))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for width, height in VIEWPORTS:
+            for width, height in viewports:
                 for name in names:
                     try:
                         run_case(browser, origin, assets, source, name, width, height)
@@ -176,7 +179,7 @@ def main():
         finally:
             server.shutdown()
             browser.close()
-    total = len(VIEWPORTS) * len(names)
+    total = len(viewports) * len(names)
     print(f"{total - failures}/{total} PASS")
     return int(bool(failures))
 
