@@ -45,8 +45,18 @@ function shot(s,column,cls){
   const x=(column+.5)*100/3,y=(s.row+.5)*20;
   return `<span class="shot ${cls}" aria-hidden="true" style="--atlas:var(--cover-${s.theme});--cx:-${x}%;--cy:-${y}%"></span>`;
 }
+// 长对白按靠近中间的标点分行，避免把一个词拆成两行。文字版保持原句。
+function caption(line){
+  if(line.length<20)return line;
+  const pauses=[...line.matchAll(/[。！？，、…]」?|」/g)]
+    .map(m=>m.index+m[0].length)
+    .filter(n=>n>=6 && n<=line.length-6);
+  const distance=n=>Math.abs(n-line.length/2);
+  const split=pauses.sort((a,b)=>distance(a)-distance(b))[0];
+  return split?line.slice(0,split)+'<br>'+line.slice(split):line;
+}
 function artwork(s){
   if(s.row===undefined)return `<img src="${art[s.image]}" alt="${s.alt} 漫画文字版可在下方展开。">`;
   return `<div class="strip" role="img" aria-label="${s.alt} 漫画文字版可在下方展开。">${s.text.map((line,i)=>
-    `<div class="panel">${shot(s,i,'scene')}<span class="line">${line}</span></div>`).join('')}</div>`;
+    `<div class="panel">${shot(s,i,'scene')}<span class="line"><span>${caption(line)}</span></span></div>`).join('')}</div>`;
 }

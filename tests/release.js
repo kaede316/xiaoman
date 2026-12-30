@@ -11,8 +11,8 @@ assert.equal((html.match(/\?v=1\.0\.0/g)||[]).length,12);
 const offline = read('build/xiaoman.html');
 const embedded = [...offline.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 assert.equal(embedded.length,sources.length);
-const pictures = [...html.matchAll(/<link rel="stylesheet" href="([a-z]+\.css)\?/g)];
-for(const [,name] of pictures)assert(offline.includes('<style>'+read('docs/'+name)+'</style>'));
+const stylesheets = [...html.matchAll(/<link rel="stylesheet" href="([a-z]+\.css)\?/g)];
+for(const [,name] of stylesheets)assert(offline.includes('<style>'+read('docs/'+name)+'</style>'));
 const harness = `
  assert.equal(stories.length,34);
  assert.equal(new Set(stories.map(s=>s.title)).size,34);
@@ -38,6 +38,9 @@ const harness = `
        assert.equal(s.text.length,3);
        s.text.forEach((line,k)=>{
          assert([...line].length<=26 && line.length>0 && output.includes(line));
+         const wrapped=caption(line).split('<br>');
+         assert.equal(wrapped.join(''),line);
+         assert(wrapped.every(part=>part.length<=19),'check line wrap '+line);
          shots.add(shot(s,k,'scene'));
        });
      }
