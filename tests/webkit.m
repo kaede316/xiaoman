@@ -24,7 +24,7 @@ static NSString *origin;
     // Only the fixed release key on known assets is allowed during initial loading.
     // During privacy checks all subsequent requests remain forbidden.
     BOOL releaseAsset = [url.query isEqualToString:@"v=1.0.0"] &&
-        [@[@"/style.css", @"/content.js", @"/checkin.js", @"/feedback.js", @"/adapt.js", @"/quiet.css", @"/quiet.js", @"/shelf.js", @"/episodes.js", @"/themes.js", @"/app.js"]
+        [@[@"/style.css", @"/content.js", @"/checkin.js", @"/feedback.js", @"/adapt.js", @"/fonts.css", @"/quiet.css", @"/quiet.js", @"/shelf.js", @"/episodes.js", @"/themes.js", @"/app.js"]
          containsObject:url.path];
     if (self.watchRequests || ![url.absoluteString hasPrefix:origin] ||
         (url.query.length && !releaseAsset) || ![request.HTTPMethod isEqualToString:@"GET"]) {

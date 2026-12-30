@@ -12,6 +12,11 @@ with sync_playwright() as engine:
     page.goto((ROOT / 'docs' / 'index.html').as_uri())
     page.evaluate("() => Promise.all(ref.map(img=>img.decode()))")
 
+    page.evaluate("() => document.fonts.ready")
+    for family in ('Xiaoman Sans','Xiaoman Serif'):
+        assert page.evaluate('''family => Array.from(document.fonts).some(
+           f=>f.family.includes(family)&&f.status==='loaded')''',family), family
+
     def check_view(name, width, height):
         page.set_viewport_size(dict(width=width, height=height))
         page.evaluate("() => window.scrollTo(0,0)")

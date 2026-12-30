@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--ink:#243d32;--deep:#27543d;--green:#345e45;--soft:#eff4e9;--muted:#5a665d;--line:#dedfd2;--paper:#fffdf7;--book:'Songti SC','STSong','Source Han Serif SC','Noto Serif CJK SC','Noto Serif SC','SimSun',serif;--sans:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif;--head:80px;font-family:var(--sans);color:var(--ink);background:var(--paper);text-rendering:optimizeLegibility;-webkit-text-size-adjust:100%}
+:root{--ink:#243d32;--deep:#27543d;--green:#345e45;--soft:#eff4e9;--muted:#5a665d;--line:#dedfd2;--paper:#fffdf7;--book:'Xiaoman Serif','Songti SC','STSong','Source Han Serif SC','Noto Serif CJK SC','Noto Serif SC','SimSun',serif;--sans:'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Xiaoman Sans',system-ui,sans-serif;--head:80px;font-family:var(--sans);color:var(--ink);background:var(--paper);text-rendering:optimizeLegibility;-webkit-text-size-adjust:100%}
 body,h1,h2,p,blockquote{margin:0}
 body{min-width:280px;line-height:1.72}
 button{font:inherit;border:0;color:inherit;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:.58em;background:none;line-height:1.45;padding:0;transition:color .18s,background-color .18s,border-color .18s,box-shadow .18s,transform .2s;-webkit-tap-highlight-color:transparent}

@@ -7,7 +7,7 @@ const read = path => readFileSync(path, 'utf8');
 const html = read('docs/index.html');
 const sources = [...html.matchAll(/<script src="([a-z]+\.js)\?v=1\.0\.0"><\/script>/g)].map(m=>read('docs/'+m[1]));
 assert.equal(sources.length,9);
-assert.equal((html.match(/\?v=1\.0\.0/g)||[]).length,11);
+assert.equal((html.match(/\?v=1\.0\.0/g)||[]).length,12);
 const offline = read('build/xiaoman.html');
 const embedded = [...offline.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 assert.equal(embedded.length,sources.length);
