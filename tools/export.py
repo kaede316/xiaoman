@@ -16,20 +16,22 @@ def bundle():
         raise ValueError('Stylesheet and script versions must match')
     for filename, version in refs:
         html = html.replace(f'"{filename}{version}"', f'"{filename}"')
-    style = (SITE_DIR / 'style.css').read_text(encoding='utf-8')
-    html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + style + '</style>')
-    for name in ['content.js', 'checkin.js', 'feedback.js', 'adapt.js', 'app.js']:
-        script = (SITE_DIR / name).read_text(encoding='utf-8')
-        if '</script' in script.lower():
-            raise ValueError('Unexpected closing script tag')
-        html = html.replace(f'<script src="{name}"></script>', '<script>' + script + '</script>')
-    for image in sorted((SITE_DIR / 'assets').glob('*.jpg')):
+    for name, _ in refs:
+        body = (SITE_DIR / name).read_text(encoding='utf-8')
+        if name.endswith('.css'):
+            html = html.replace(f'<link rel="stylesheet" href="{name}">', '<style>' + body + '</style>')
+        else:
+            if '</script' in body.lower():
+                raise ValueError('Unexpected closing script tag')
+            html = html.replace(f'<script src="{name}"></script>', '<script>' + body + '</script>')
+    for image in sorted((SITE_DIR / 'assets').iterdir()):
+        media = {'.jpg':'image/jpeg', '.webp':'image/webp'}[image.suffix]
         key = 'assets/' + image.name
         if html.count(key) != 1:
             raise ValueError(f'Expected one reference to {key}')
-        url = 'data:image/jpeg;base64,' + base64.b64encode(image.read_bytes()).decode('ascii')
+        url = f'data:{media};base64,' + base64.b64encode(image.read_bytes()).decode('ascii')
         html = html.replace(key, url)
-    if re.search(r'<script src=|href="style.css"|assets/', html):
+    if re.search(r'<script src=|rel="stylesheet"|assets/', html):
         raise ValueError('Missing offline dependency')
     return html
 

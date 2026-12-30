@@ -313,7 +313,7 @@ function T05direct() {
 
 function empty() {
   screen('home');
-  check(get('main ' + action('start')).innerText.includes('开始自检'), 'old answers restored');
+  check(get('main ' + action('start')).innerText.includes('看看最近的自己'), 'old answers restored');
   check(!page.querySelector(action('clear')), 'old session restored');
   check(location.pathname === '/index.html' && !location.search && !location.hash, 'answer URL');
   check(!localStorage.length && !sessionStorage.length && !document.cookie, 'stored data');
@@ -374,7 +374,7 @@ function afterBack() {
 
 const comicTitles = ['今天是什么日子？','每天都在还的房贷','两件都很重要的事','你最近在期待什么？'];
 const comic = i => `[data-story="${i}"]`;
-const lastComic = comicTitles.length - 1;
+const busIndex = comicTitles.length - 1;
 
 function comicPage(i) {
   screen('story');
@@ -511,7 +511,7 @@ function readShelf(layout) {
   click('main ' + action('library'));
   doAction(layout);
   screen('home');
-  check(all('.stories [data-story]').length === comicTitles.length, 'incomplete shelf');
+  check(all('.stories [data-story]').length === 34, 'incomplete shelf');
   const covers = new Set();
   comicTitles.forEach((title,i) => {
     check(get(comic(i)).innerText.includes(title), 'incorrect card ' + i);
@@ -531,12 +531,28 @@ function readShelf(layout) {
       get('[data-ending="1"]');
     }
   });
+  for(let i=4;i<34;i++){
+    click(comic(i));
+    screen('story');
+    const frame=get('.artpage').getBoundingClientRect();
+    check(Math.abs(frame.width * 16 / 9 - frame.height) < 2,'strip aspect ratio '+i);
+    const panels=all('.strip .panel');
+    check(panels.length===3 && get('.strip').getAttribute('aria-label'), 'missing strip '+i);
+    const transcript=all('.storycopy details p');
+    panels.forEach((panel,n)=>{
+      const line=panel.querySelector('.line');
+      check(line.textContent===transcript[n]?.textContent && line.scrollHeight<=line.clientHeight+1,
+        'caption missing or cut off '+i+'/'+n);
+      const css=getComputedStyle(panel.querySelector('.scene'),'::before');
+      check(css.backgroundImage!=='none' && css.transform!=='none','missing artwork '+i);
+    });
+  }
   check(!page.querySelector('[data-story]'), 'next link after final story');
   check(!page.querySelector('[data-ending]'), 'previous ending carried forward');
   doAction('return-story');
   screen('home');
   check(get(action(layout)).getAttribute('aria-pressed') === 'true', 'forgot layout');
-  const card = get(comic(lastComic));
+  const card = get(comic(33));
   check(document.activeElement === card, 'focus did not return to final card');
   const rect = card.getBoundingClientRect();
   const centre = rect.top + rect.height / 2;
@@ -548,14 +564,14 @@ function T15grid() { readShelf('grid'); }
 function T15list() { readShelf('list'); }
 
 // On narrow screens the library lives inside the navigation menu.
-function visitLastComic(choice) {
+function visitBusComic(choice) {
   if (all('#top ' + action('menu')).some(visible)) {
     doAction('menu');
     click('#overlay ' + action('library'));
   } else click('#top ' + action('library'));
   screen('home');
-  click(comic(lastComic));
-  comicPage(lastComic);
+  click(comic(busIndex));
+  comicPage(busIndex);
   const prompt = get('.choose h2').innerText;
   check(prompt.trim() && !prompt.includes('妈妈'), 'previous story prompt carried forward');
   check(!page.querySelector('[data-ending]'), 'unexpected default response');
@@ -583,12 +599,12 @@ function T16quiz() {
   click(option(4));
   question(8);
   doAction('back');
-  visitLastComic(1);
+  visitBusComic(1);
   question(7,4);
   doAction('back');
   question(6,normal[6]);
   click(option(normal[6]));
-  visitLastComic(null);
+  visitBusComic(null);
   question(7,4);
 }
 
@@ -598,7 +614,7 @@ function T16result() {
   const before = page.textContent;
   const outcomes = new Set();
   for (const choice of [null, 0, 1, 2]) {
-    const text = visitLastComic(choice);
+    const text = visitBusComic(choice);
     if (choice !== null) outcomes.add(text);
     result(rest);
     check(page.textContent === before, 'fourth story changed feedback');
@@ -615,11 +631,11 @@ function T16safety() {
   answers[14] = 2;
   quiz(answers);
   safety();
-  visitLastComic(1);
+  visitBusComic(1);
   safety();
   doAction('unsure');
   immediate('urgent');
-  visitLastComic(null);
+  visitBusComic(null);
   immediate('urgent');
   check(!page.querySelector('.insight, .impact, .actionbox'), 'story bypassed urgent support');
   doAction('recheck');
@@ -631,8 +647,8 @@ function T16safety() {
 }
 
 function T17zoom() {
-  click(comic(lastComic));
-  const original = comicPage(lastComic);
+  click(comic(busIndex));
+  const original = comicPage(busIndex);
   check(original.naturalWidth * 16 === original.naturalHeight * 9, 'wrong fourth comic aspect ratio');
   const width = original.getBoundingClientRect().width;
   const frame = get('.artpage').getBoundingClientRect();
@@ -641,7 +657,7 @@ function T17zoom() {
   click('[data-choice="1"]');
   const reply = get('[data-ending="1"]').innerText;
   doAction('zoom');
-  const expanded = comicPage(lastComic);
+  const expanded = comicPage(busIndex);
   check(expanded.src === original.src && expanded.getBoundingClientRect().width > width, 'zoom failed');
   check(get(action('zoom')).getAttribute('aria-pressed') === 'true', 'missing zoom state');
   if (innerWidth < 760) {
@@ -651,7 +667,7 @@ function T17zoom() {
     check(scroller.scrollLeft > 0 && scrollX === 0, 'pan should only move the image');
   }
   doAction('zoom');
-  check(Math.abs(comicPage(lastComic).getBoundingClientRect().width - width) < 1, 'zoom not restored');
+  check(Math.abs(comicPage(busIndex).getBoundingClientRect().width - width) < 1, 'zoom not restored');
   check(get('main details[open]').innerText.includes('它等的是谁'), 'transcript collapsed');
   check(get('[data-ending="1"]').innerText === reply, 'reply lost on zoom');
   doAction('return-story');
@@ -752,7 +768,7 @@ function T19swap() {
   immediate('help');
   doAction('return-help');
   check(activeMode('alone') === adjusted, 'lost selection after help');
-  visitLastComic(1);
+  visitBusComic(1);
   check(activeMode('alone') === adjusted, 'lost selection after story');
   sameObservations(reversed, 'lost order after navigation');
   doAction('swap-topic');
@@ -980,15 +996,15 @@ function T26urgent() {
 
 function T27return() {
   watchPrivacy();
-  click(comic(lastComic));
-  comicPage(lastComic);
+  click(comic(busIndex));
+  comicPage(busIndex);
   click('main summary');
   click('[data-choice="1"]');
   const reply = get('[data-ending="1"]').innerText;
   doAction('help');
   immediate('help');
   doAction('return-help');
-  comicPage(lastComic);
+  comicPage(busIndex);
   check(get('.storycopy details').open && get('[data-ending="1"]').innerText === reply,
     'lost transcript or reply after returning from help');
   doAction('return-story');
@@ -1002,4 +1018,103 @@ function T27return() {
     'lost evidence or action after returning from help');
   sameObservations(evidence, 'changed evidence on return');
   review(normal);
+}
+
+function T28quiet(){
+  watchPrivacy();
+  const sit=()=>{
+    click('main '+action('quiet'));
+    check(page.dataset.view==='quiet' && get('.qw-cat') && get('.qw-field'), 'missing window');
+    check(!visible(document.querySelector('#top')) && !page.querySelector('audio,video'), 'unexpected distraction');
+    check(document.documentElement.scrollWidth<=innerWidth,'window too wide');
+  };
+  sit();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    click('.qw-bar label');
+    check(getComputedStyle(get('.qw-tail')).animationPlayState==='paused','animation still running');
+    doAction('help');
+    doAction('return-help');
+    check(document.getElementById('still-window').checked,'lost pause');
+  }
+  doAction('back-quiet');
+  empty();
+  quiz(normal.slice(0,3));
+  sit();
+  doAction('back-quiet');
+  question(3);
+  doAction('back');
+  question(2,normal[2]);
+}
+
+function T29shelf(){
+  watchPrivacy();
+  doAction('list');
+  const counts={family:6,rest:5,learn:5,money:6,work:6,friends:6};
+  const seen=new Set();
+  for(const [theme,count] of Object.entries(counts)){
+    const filter='[data-filter="'+theme+'"]';
+    click(filter);
+    check(get(filter).getAttribute('aria-pressed')==='true','wrong theme');
+    click('.dilemma summary');
+    check(all('.dilemma li').length===2 && get('.words'),'missing trade-off');
+    const batch=all('.storyCard').map(b=>b.dataset.story);
+    check(batch.length===count,theme+' card count');
+    for(const id of batch){
+      check(!seen.has(id),'duplicate story');seen.add(id);
+      click(comic(id));
+      screen('story');
+    }
+    check(!page.querySelector('[data-story]'),'escaped selected theme');
+    doAction('return-story');
+    check(get('.dilemma').open && get('.stories.list'),'lost open theme');
+    check(document.activeElement===get(comic(batch.at(-1))),'lost focus');
+  }
+  click('[data-filter="all"]');
+  check(seen.size===34 && all('.storyCard').length===34,'incomplete anthology');
+  empty();
+}
+
+function T30reply(){
+  watchPrivacy();
+  const values=skipped.slice();
+  values[4]=3;values[6]=3;values[9]=3;values[12]=1;values[14]=1;
+  quiz(values);
+  const pairs=observationPairs();
+  selectMode('short');
+  const route=key=>click('[data-direction="'+key+'"]');
+  route('why');
+  check(get('#reply').innerText.includes('扣款'),'unrelated explanation');
+  route('limit');
+  const reply=get('#reply').innerText;
+  check(reply.includes('开销'),'missing practical constraint');
+  click('.story-route');
+  comicPage(1);
+  doAction('zoom');
+  click('main '+action('resume'));
+  result();
+  check(get('#reply').innerText===reply,'forgot reply');
+  route('do');
+  activeMode('short');
+  sameObservations(pairs,'changed original evidence');
+  doAction('swap-topic');
+  check(!get('.story-route').innerText.includes('房贷'),'stale story after swap');
+  review(values);
+}
+
+function T31guard(){
+  watchPrivacy();
+  quiz(unsure);
+  safety();
+  doAction('home');
+  click('main '+action('quiet'));
+  doAction('back-quiet');
+  doAction('start');
+  safety();
+  doAction('safe');
+  get('.supportnote');
+  doAction('clear');
+  doAction('confirm-clear');
+  quiz(skipped);
+  noConclusion();
+  check(!page.querySelector('.directions,.story-route'),'invented context');
 }

@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const main=$('app'), topbar=$('top'), footer=$('bottom'), overlay=$('overlay');
 const paths={
+ moon:'<path d="M20.8 14.2A9 9 0 0 1 9.7 3a9.1 9.1 0 1 0 11.1 11.2ZM17 2v6m-3-3h6"/>',
  switchTopic:'<path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/>',
  heart:'<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"/>',
  book:'<path d="M12 6C8 3 5 4 2 4.5v14c3-.7 6-1 10 1.5 4-2.5 7-2.2 10-1.5v-14C19 4 16 3 12 6Zm0 0v14"/>',
@@ -30,13 +31,36 @@ for(const key of new Set(stories.map(s=>s.cover || 'stories'))){
 let answers, index, started, completed, editing, safetyStatus, view, layout='grid', story=0, ending=-1, expanded=false;
 let helpReturn=null, modalFocus, draft=null, lastAnswerTap=null;
 // 反馈偏好与原答分开。只在确认修改、主动清除或离开页面时重置。
-let actionMode, alternateTopic;
+let actionMode, alternateTopic, direction, quietReturn, readingReturn, still=false;
+function savePlace(){
+ return {view,y:scrollY,details:[...main.querySelectorAll('details')].map(t=>t.open),
+   focus:[...document.querySelectorAll('button')].indexOf(document.activeElement)};
+}
+function restorePlace(place){
+ if(!place){show('home');return;}
+ show(place.view);
+ main.querySelectorAll('details').forEach((el,i)=>el.open=!!place.details[i]);
+ document.querySelectorAll('button')[place.focus]?.focus({preventScroll:true});
+ scrollTo(0,place.y);
+}
+function openQuiet(){
+ quietReturn=savePlace();
+ show('quiet');
+}
+function closeQuiet(){
+ const back=quietReturn;quietReturn=null;
+ restorePlace(back);
+}
+document.addEventListener('change',event=>{
+ if(event.target.id==='still-window')still=event.target.checked;
+});
 function resetPreferences(){
   actionMode='original';
-  alternateTopic=false;
+  alternateTopic=false;direction='do';
 }
 function reset(){
  resetPreferences();
+ filter='all';story=0;quietReturn=null;readingReturn=null;still=false;
  lastAnswerTap=null;
  answers=questions.map(()=>null);index=0;started=false;completed=false;editing=false;
  safetyStatus=null;draft=null;modalFocus=null;ending=-1;helpReturn=null;expanded=false;
@@ -52,22 +76,19 @@ function bottom(){
  return `<div class="wrap foot">${el('about','关于小满')}${el('privacy','隐私说明')}${el('help','寻求帮助')}<span>小满 · 读一段故事，听一听自己。</span></div>`;
 }
 function home(){
- const active=started?(completed&&!editing?'查看我的反馈':'继续自检'):'开始自检';
+ const active=started?(completed&&!editing?'查看我的反馈':'继续自检'):'看看最近的自己';
  return `<section class="hero"><div class="wrap intro">
  <h1>最近，<br>你过得<span class="under">好吗${stroke}</span>？</h1>
- <p class="lead">用 15 个小问题，回望过去两周的生活。<br>不打分，也不用急着找到答案。</p>
- <div class="cta">${el('start',icon('sprout')+active,'btn primary')}${el('library',icon('book')+'读篇漫画','btn outline')}</div>
- <div class="meta">${icon('clock')}约 3～5 分钟<i></i>${icon('lock')}回答仅留在本页</div>
+ <p class="lead">用 15 个小问题，回望过去两周的生活。<br>也可以读个故事，或在窗边坐一会儿。</p>
+ <div class="cta">${el('start',icon('sprout')+active,'btn primary')}${el('library',icon('book')+'读一段别人的故事','btn outline')}</div>
+ <div class="quiet-entry">${el('quiet',icon('moon')+'今天什么都不想做','link')}</div>
+ <div class="meta">${icon('clock')}自检约 3～5 分钟<i></i>${icon('lock')}回答仅留在本页</div>
  ${started?el('clear','清除本次回答','link smallclear'):''}
  </div></section>
  <section class="wrap shelf" id="shelf" tabindex="-1" aria-labelledby="shelf-title">
- <div class="shelftop"><h2 id="shelf-title">${sun}生活漫画</h2><div class="switch" aria-label="漫画布局">
+ <div class="shelftop"><h2 id="shelf-title">${sun}生活漫画<span id="count" aria-live="polite">${selection().length} 篇</span></h2><div class="switch" aria-label="漫画布局">
  ${['grid','list'].map((type,i)=>el(type,icon(type),'switchbtn',`aria-label="${i?'列表':'画廊'}视图" aria-pressed="${layout===type}"`)).join('')}</div></div>
- <div class="stories ${layout}">${storyCards()}</div></section>`;
-}
-function storyCards(){
- return stories.map((s,i)=>`<button class="storyCard" data-story="${i}">
- <span class="cover cover${i}${s.cover?' individual':''}" style="background-image:var(--cover-${s.cover || 'stories'});background-position:50% ${s.coverPosition || '50%'}" aria-hidden="true"></span><span class="cardbody"><span class="storyname">${s.title}${s.endings?'<em>互动</em>':''}</span><span class="synopsis">${s.summary}</span></span></button>`).join('');
+ ${themeList()}<div id="collection">${collection()}</div></section>`;
 }
 function frame(body,cls=''){
  return `<div class="journey"><div class="paper ${cls}">${body}</div></div>`;
@@ -91,7 +112,8 @@ function quiz(){
     <h1 id="question" tabindex="-1">${title}</h1><p class="hint" id="questionHint">${q.hint}${autoHint}</p>
     <div class="options ${q.multipleColumns?'multiple':''}" role="group" aria-labelledby="question" aria-describedby="questionHint">${options}</div>
     <div class="steps">${el('back',editing?'返回清单':index?'上一题':'返回首页','link')}<div>${el('skip','跳过','quiet skip')}${confirmEdit}</div></div>
-    <p class="footnote">${icon('lock')}可跳过任何一题。回答仅留在本页，刷新即清除。</p>`,'quizpaper');
+    <p class="footnote">${icon('lock')}可跳过任何一题。回答仅留在本页，刷新即清除。</p>
+    ${el('quiet',icon('moon')+'去窗边坐一会儿','link sit')}`,'quizpaper');
 }
 
 function review(){
@@ -126,6 +148,25 @@ function actionPanel(row, values){
     <p id="advice" aria-live="polite" aria-atomic="true">${selected.text}</p>
   </div>`;
 }
+function routes(row,values){
+  if(['fine','unknown'].includes(row.key))return actionPanel(row,values);
+  const info=perspective(row);
+  const labels=[['why','想知道为什么会这样'],['do','想看看能做些什么'],['limit','有现实压力，暂时改变不了']];
+  const storyLink=info.id>=0?`<button class="story-route" data-story="${info.id}">${icon('book')}<span>想看看有类似经历的人<small>读《${stories[info.id].title}》</small></span></button>`:'';
+  return `<div class="directions" role="group" aria-label="现在想看什么？">
+    ${labels.map(([key,label])=>`<button data-direction="${key}" aria-controls="reply" aria-pressed="${direction===key}">${label}</button>`).join('')}
+    ${storyLink}
+  </div><div id="reply" aria-live="polite">${direction==='do'?actionPanel(row,values):
+    `<div class="actionbox"><b>${direction==='why'?'一种可能':'先顾好眼前'}</b><p>${info[direction]}</p></div>`}</div>`;
+}
+function changeDirection(button){
+  direction=button.dataset.direction;
+  const values=byQuestion(answers), row=displayedRows(values)[0];
+  const box=button.closest('.routes');
+  box.innerHTML=routes(row,values);
+  box.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  $('reply').scrollIntoView({block:'nearest'});
+}
 function insight(row,i,values,canSwap){
   const [title,observation]=row.copy;
   const evidence=row.source.map(id=>{
@@ -135,7 +176,7 @@ function insight(row,i,values,canSwap){
   return `<section class="insight">
     <h${i+1}${i?'':' tabindex="-1"'}>${title}</h${i+1}><p>${observation}</p>
     ${evidence?`<details><summary>依据哪些回答？</summary>${evidence}</details>`:''}
-    ${i===0?actionPanel(row,values):canSwap?el('swap-topic',icon('switchTopic')+'看看这件事能怎么做','swap-link link'):''}
+    ${i===0?`<div class="routes">${routes(row,values)}</div>`:canSwap?el('swap-topic',icon('switchTopic')+'看看这件事能怎么做','swap-link link'):''}
   </section>`;
 }
 function displayedRows(values){
@@ -156,7 +197,7 @@ function selectAction(button){
 function swapTopic(){
   const rows=suggest(byQuestion(answers));
   if(rows.length!==2 || rows[0].key==='fine' || requiresCheck())return;
-  alternateTopic=!alternateTopic;
+  alternateTopic=!alternateTopic;direction='do';
   actionMode='original';
   show('result',false);
   const heading=main.querySelector('.insight h1');
@@ -174,21 +215,22 @@ function result(){
     ${needsAppointment(values.Q14)?impactNote(values.Q14):''}
     ${rows.map((row,i)=>insight(row,i,values,canSwap)).join('')}
     <div class="steps resultsteps">${el('review','回看与修改','btn outline')}${el('library',icon('book')+'读篇漫画','btn primary')}</div>
-    <p class="footnote">${skipped || uncertain ? '跳过 '+skipped+' 题，选「说不清」'+uncertain+' 题。':''}反馈仅供生活回顾，不能替代专业评估。</p>`,'resultpaper');
+    <p class="footnote">${skipped || uncertain ? '跳过 '+skipped+' 题，选「说不清」'+uncertain+' 题。':''}反馈仅供生活回顾，不能替代专业评估。</p>
+    ${el('quiet',icon('moon')+'今天就到这里，去窗边坐坐','link sit')}`,'resultpaper');
 }
 
 function reader(){
- const s=stories[story];
+ const s=stories[story], ids=selection(), position=ids.indexOf(story), next=ids[position+1];
  return `<section class="reader wrap">
  <div class="readtop">${el('return-story','返回漫画列表')}${el('zoom',icon('enlarge')+(expanded?'还原画面':'放大画面'),'quiet','aria-pressed="'+expanded+'"')}</div>
  ${expanded?'<p class="zoom-hint">可以左右滑动画面，或展开下方文字版。</p>':''}
- <div class="spread ${expanded?'bigger':''}"><div class="artscroll" ${expanded?'tabindex="0" role="region" aria-label="放大的漫画，可左右滚动"':''}><div class="artpage"><img src="${art[s.image]}" alt="${s.alt} 漫画文字版可在下方展开。"></div></div>
- <div class="storycopy"><span class="kicker">${icon('book')} ${s.endings?'互动故事':'生活漫画'} · ${story+1} / ${stories.length}</span><h1>${s.title}</h1><p>${s.summary}</p>
+ <div class="spread ${expanded?'bigger':''}"><div class="artscroll" ${expanded?'tabindex="0" role="region" aria-label="放大的漫画，可左右滚动"':''}><div class="artpage">${artwork(s)}</div></div>
+ <div class="storycopy"><span class="kicker">${icon('book')} ${s.endings?'互动故事':'生活漫画'} · ${themes[s.theme].name} · ${position+1} / ${ids.length}</span><h1>${s.title}</h1><p>${s.summary}</p>
  <details><summary>阅读文字版</summary>${s.text.map(p=>`<p>${p}</p>`).join('')}</details>
  ${s.endings?`<div class="choose"><h2>${s.prompt}</h2><p class="choice-hint">可以不选。这里的选择不影响自检。</p>
  ${s.endings.map(([c],i)=>`<button data-choice="${i}" class="option" aria-pressed="${ending===i}">${c}</button>`).join('')}
  <div id="end" aria-live="polite">${ending>=0?`<p data-ending="${ending}">${s.endings[ending][1]}</p>`:''}</div></div>`:''}
- <div class="storyactions">${story+1<stories.length?`<button class="btn primary" data-story="${story+1}">读下一篇</button>`:''}${el('resume',started?(requiresCheck()?'回到安全确认':completed&&!editing?'回到反馈':'回到自检'):'看看最近的自己','btn outline')}${story+1===stories.length?el('return-story','回到漫画列表','link'):''}</div></div></div></section>`;
+ <div class="storyactions">${next!==undefined?`<button class="btn primary" data-story="${next}">读下一篇</button>`:''}${el('resume',started?(requiresCheck()?'回到安全确认':completed&&!editing?'回到反馈':'回到自检'):'看看最近的自己','btn outline')}${next===undefined?el('return-story','回到漫画列表','link'):''}</div></div></div></section>`;
 }
 
 // 仅列通用急救号码。来源、适用范围和核对时间见 PLAN.md，网页不请求定位。
@@ -242,10 +284,12 @@ function assistance(v){
 }
 function show(v,focus=true){
  view=v;main.dataset.view=v;
+ topbar.hidden=footer.hidden=v==='quiet';
  topbar.innerHTML=header(v);
- main.innerHTML=({home,quiz,review,result,story:reader}[v]||(()=>assistance(v)))();
+ main.innerHTML=({home,quiz,review,result,story:reader,quiet:quietView}[v]||(()=>assistance(v)))();
+ if(v==='quiet')$('still-window').checked=still;
  footer.innerHTML=bottom();
- document.title='小满 · '+({home:'最近，你过得好吗？',quiz:'状态自检',story:stories[story].title,result:'这两周的你',review:'回看你的回答'}[v]||'寻求帮助');
+ document.title='小满 · '+({home:'最近，你过得好吗？',quiet:'在窗边坐一会儿',quiz:'状态自检',story:stories[story].title,result:'这两周的你',review:'回看你的回答'}[v]||'寻求帮助');
  if(focus){
    window.scrollTo(0,0);
    const target=v==='quiz' ? $('question') : main;
@@ -309,7 +353,10 @@ function advance(skip=false){
   show('quiz');
 }
 function library(){
- if(view!=='home')show('home');
+ if(view!=='home'){
+   if(view==='result')filter='all';
+   show('home');
+ }
  $('shelf').scrollIntoView({block:'start'});$('shelf').focus({preventScroll:true});
 }
 function closeModal(){
@@ -323,8 +370,8 @@ function modal(which,trigger){
  const card=Object.hasOwn(cardTexts,which);
  const texts={
   clear:['清除这次的回答？','<p>清除后将回到首页，这次回答和反馈都无法恢复。</p><div class="steps">'+el('cancel','先不清除','link')+el('confirm-clear','确认清除','btn primary')+'</div>'],
-  menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
-  about:['关于小满','<p>这里有几个关于近况的问题，也有几篇普通人的小故事。你可以做完，跳过，或者只来看看。</p><p>小满面向成年读者。这 15 个自编问题仅供生活回顾，尚未经过专业审阅。建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>'+el('privacy','了解隐私说明','link underline')],
+  menu:['小满','<div class="options">'+el('home','首页','option')+el('resume','状态自检','option')+el('library','生活漫画','option')+el('quiet','去窗边坐坐','option')+el('about','关于小满','option')+el('privacy','隐私说明','option')+(started?el('clear','清除本次回答','option'):'')+'</div>'],
+  about:['关于小满',`<p>小满 v1.0 · 这里有 15 个关于近况的问题、六个生活主题和 ${stories.length} 篇漫画。也可以什么都不做，在窗边坐一会儿。</p><p>小满面向成年读者。这 15 个自编问题仅供生活回顾，尚未经过专业审阅。建议根据你选的内容匹配，不能替代专业评估或治疗。</p><p>漫画里的选择只影响故事，不参与自检。</p>`+el('privacy','了解隐私说明','link underline')],
   privacy:['隐私说明','<p>回答只放在本页的临时内存里。我们不上传回答，不设置追踪，也不把回答写进网址或浏览器存储。</p><p>通过 GitHub Pages 访问时，GitHub 会出于安全目的记录访客的 IP 地址。你的答题选项不会随请求发送。</p><p>回到首页可以继续。刷新页面、离开网页或选择「退出并清除」会清掉本次回答。使用共享设备时，请在离开前主动清除。</p>'+notLive+(started?el('clear','清除本次回答','link underline'):'')]
  };
  const [t,b]=card?cardTexts[which]:texts[which];
@@ -373,8 +420,13 @@ function setLayout(type){
  main.querySelectorAll('.switchbtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===type)));
 }
 const actions={
+ quiet:openQuiet,'back-quiet':closeQuiet,
  'swap-topic':swapTopic,
- start:resume, resume, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
+ start:resume, resume:()=>{
+   if(view==='story' && readingReturn?.view==='result'){
+     const back=readingReturn;readingReturn=null;restorePlace(back);
+   }else resume();
+ }, library, help, grid:()=>setLayout('grid'),list:()=>setLayout('list'),
  home:()=>show('home'), cancel:()=>{}, next:()=>advance(),skip:()=>advance(true),
  back:previous,
  review:()=>show('review'),done:finish,
@@ -384,7 +436,9 @@ const actions={
  danger:()=>{safetyStatus='urgent';show('urgent');},unsure:()=>actions.danger(),
  safe:()=>{safetyStatus='safe';finish();},
  'return-story':()=>{
+   const previouslyOpen=readingReturn?.view==='home' && readingReturn.details[0];
    show('home');
+   if(previouslyOpen && main.querySelector('.dilemma'))main.querySelector('.dilemma').open=true;
    const card=main.querySelector('[data-story="'+story+'"]');
    card.focus({preventScroll:true});
    card.scrollIntoView({block:'center'});
@@ -422,6 +476,8 @@ document.addEventListener('click',e=>{
   else actions[d.action]?.();
   return;
  }
+ if(d.filter!==undefined){filterShelf(d.filter);return;}
+ if(d.direction!==undefined){changeDirection(b);return;}
  if(d.mode!==undefined){selectAction(b);return;}
  if(d.option!==undefined){
   choose(Number(d.option));
@@ -434,6 +490,8 @@ document.addEventListener('click',e=>{
   draft={answer:answers[index],originalStatus:safetyStatus};
   show('quiz');
  }else if(d.story!==undefined){
+  if(view!=='story')readingReturn=savePlace();
+  if(view==='result')filter='all';
   story=Number(d.story);ending=-1;expanded=false;show('story');
  }else if(d.choice!==undefined){
   ending=Number(d.choice);

@@ -1,0 +1,29 @@
+name: Xiaoman regression
+on:
+  push:
+    branches: [main, release-v1]
+    paths: ['docs/**', 'tests/**', 'tools/**', '.github/workflows/regression.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check rules and export
+        run: |
+          python3 tools/export.py
+          node tests/release.js
+          node -e "require('vm').runInThisContext(['docs/checkin.js','docs/feedback.js','docs/adapt.js','tests/rules.js'].map(p=>require('fs').readFileSync(p,'utf8')).join('\\n'))"
+      - name: Prepare local browser
+        run: |
+          python3 -m pip install playwright==1.53.0
+          python3 -m playwright install chromium --only-shell
+      - name: Check website
+        run: python3 tests/chromium.py
+      - name: Check offline copy
+        if: success() || failure()
+        run: python3 tests/chromium.py --standalone build/xiaoman.html

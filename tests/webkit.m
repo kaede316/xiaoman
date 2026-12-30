@@ -23,8 +23,8 @@ static NSString *origin;
         return request;
     // Only the fixed release key on known assets is allowed during initial loading.
     // During privacy checks all subsequent requests remain forbidden.
-    BOOL releaseAsset = [url.query isEqualToString:@"v=0.6.0"] &&
-        [@[@"/style.css", @"/content.js", @"/checkin.js", @"/feedback.js", @"/adapt.js", @"/app.js"]
+    BOOL releaseAsset = [url.query isEqualToString:@"v=1.0.0"] &&
+        [@[@"/style.css", @"/content.js", @"/checkin.js", @"/feedback.js", @"/adapt.js", @"/quiet.css", @"/quiet.js", @"/shelf.js", @"/episodes.js", @"/themes.js", @"/app.js"]
          containsObject:url.path];
     if (self.watchRequests || ![url.absoluteString hasPrefix:origin] ||
         (url.query.length && !releaseAsset) || ![request.HTTPMethod isEqualToString:@"GET"]) {
@@ -68,7 +68,8 @@ static NSString *origin;
                          [name hasPrefix:@"T18"] || [name hasPrefix:@"T19"] || [name hasPrefix:@"T20"] ||
                          [name hasPrefix:@"T21"] || [name hasPrefix:@"T22"] || [name hasPrefix:@"T23"] ||
                          [name hasPrefix:@"T24"] || [name hasPrefix:@"T25"] ||
-                         [name hasPrefix:@"T26"] || [name hasPrefix:@"T27"];
+                         [name hasPrefix:@"T26"] || [name hasPrefix:@"T27"] || [name hasPrefix:@"T28"] ||
+                         [name hasPrefix:@"T29"] || [name hasPrefix:@"T30"] || [name hasPrefix:@"T31"];
     [self.view.windowScriptObject setValue:self forKey:@"driver"];
     NSString *source = [NSString stringWithFormat:@"(() => { try {\n%@\n%@(); return 'OK'; } "
         "catch(e) { return String(e) + ' line ' + e.line; } })()", script, name];
@@ -126,7 +127,8 @@ int main(int argc, char **argv) {
                                      @"T15grid", @"T15list", @"T16quiz", @"T16result", @"T16safety", @"T17zoom",
                                      @"T18modes", @"T18empty", @"T19swap", @"T19edit", @"T20safety", @"T21combined",
                                      @"T22advance", @"T23double", @"T24resources", @"T25show",
-                                     @"T26urgent", @"T27return"]) {
+                                     @"T26urgent", @"T27return", @"T28quiet", @"T29shelf",
+                                     @"T30reply", @"T31guard"]) {
                 @autoreleasepool {
                     BOOL ok = [[Browser new] run:name width:width.intValue script:script];
                     printf("%4dpx  %-10s %s\n", width.intValue, name.UTF8String, ok ? "PASS" : "FAIL");
